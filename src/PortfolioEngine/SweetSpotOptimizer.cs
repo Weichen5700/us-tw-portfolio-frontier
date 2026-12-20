@@ -189,7 +189,7 @@ public static class SweetSpotOptimizer
         IReadOnlyList<StrategyBacktestResult> matrixResults,
         IReadOnlyList<SweetSpotCandidate> gridCandidates)
     {
-        string[] assetKeys = ["SPY", "SPYG", "QQQ", "0050_TWD", "0050_USD", "TW_USD", "VT", "SPLV", "MOM_SPMO", "MOM_MTUM", "MOM_SECTOR", "GLD", "SHY", "IEF"];
+        string[] assetKeys = ["SPY", "SPYG", "QQQ", "IWM", "0050_TWD", "0050_USD", "TW_USD", "VT", "SPLV", "MOM_SPMO", "MOM_MTUM", "MOM_SECTOR", "GLD", "PDBC", "SHY", "IEF", "TLT", "AGG"];
 
         var periods = universe.Periods.Select(p => p.ToString()).ToArray();
         var spyPrice = universe.Periods.Select(p => Math.Round(universe.SpyPriceTracker[p].MonthEndClose, 4)).ToArray();

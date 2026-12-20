@@ -46,6 +46,15 @@ public static class AssetUniverseBuilder
         var ewtBars = LoadBars("EWT");
         var gldBars = LoadBars("GLD");
         var gcfEarlyBars = RawDataLoader.LoadYahooMonthly(Path.Combine(rawDir, "yf_GCF_1d_early.json"));
+        var iwmBars = LoadBars("IWM");
+        var ruttrBars = LoadBars("RUTTR");
+        var pdbcBars = LoadBars("PDBC");
+        var dbcBars = LoadBars("DBC");
+        var spgsciBars = LoadBars("SPGSCI");
+        var irxBars = LoadBars("IRX");
+        var tltBars = LoadBars("TLT");
+        var aggBars = LoadBars("AGG");
+        var vbmfxBars = LoadBars("VBMFX");
 
         var spyRet = RawDataLoader.ComputeMonthlyReturns(spyBars);
         var spygRet = RawDataLoader.ComputeMonthlyReturns(spygBars);
@@ -66,6 +75,14 @@ public static class AssetUniverseBuilder
         var gcfEarlyRet = RawDataLoader.ComputeMonthlyReturns(gcfEarlyBars);
         decimal gldMonthlyFee = 0.0040m / 12m;
         var lbmaEarlyRet = RawDataLoader.LoadGoldEarlyMonthlyReturns(Path.Combine(rawDir, "lbma_gold_1999_2000.json"), 0.0040m);
+        var iwmRet = RawDataLoader.ComputeMonthlyReturns(iwmBars);
+        var ruttrRet = RawDataLoader.ComputeMonthlyReturns(ruttrBars);
+        var pdbcRet = RawDataLoader.ComputeMonthlyReturns(pdbcBars);
+        var dbcRet = RawDataLoader.ComputeMonthlyReturns(dbcBars);
+        var spgsciRet = RawDataLoader.ComputeMonthlyReturns(spgsciBars);
+        var tltRet = RawDataLoader.ComputeMonthlyReturns(tltBars);
+        var aggRet = RawDataLoader.ComputeMonthlyReturns(aggBars);
+        var vbmfxRet = RawDataLoader.ComputeMonthlyReturns(vbmfxBars);
 
         var spyTracker = RawDataLoader.LoadSpyPriceTracker(Path.Combine(rawDir, "yf_SPY_1d.json"));
 
@@ -245,6 +262,53 @@ public static class AssetUniverseBuilder
             if (lbmaEarlyRet.TryGetValue(ym, out decimal rLbma))
                 return new AssetMonthlyPoint(ym, rLbma, "LBMA_PMFix_FeeAdj");
             throw new InvalidOperationException($"GLD 缺少 {ym} 月份真實歷史報酬");
+        });
+
+        // 11. IWM 美國小型股羅素2000 (2000-06~ 實際 IWM ETF; 2000-01~2000-05 ^RUTTR 含息總報酬扣 0.19% 年費，重疊期 Corr=0.9986)
+        decimal iwmMonthlyFee = 0.0019m / 12m;
+        assets["IWM"] = periods.ToDictionary(ym => ym, ym =>
+        {
+            if (iwmRet.TryGetValue(ym, out decimal rIwm))
+                return new AssetMonthlyPoint(ym, rIwm, "IWM_ETF", iwmBars[ym].Close);
+            if (ruttrRet.TryGetValue(ym, out decimal rRut))
+                return new AssetMonthlyPoint(ym, rRut - iwmMonthlyFee, "RUTTR_FeeAdj");
+            throw new InvalidOperationException($"IWM 缺少 {ym} 月份真實歷史報酬");
+        });
+
+        // 12. PDBC 多元化大宗商品期貨 (2014-12~ 實際 PDBC ETF; 2006-03~2014-11 同家族同指數 DBC ETF，Corr=0.9968; 2000-01~2006-02 ^SPGSCI + 3M國庫券利率^IRX 扣 0.59% 年費)
+        decimal pdbcMonthlyFee = 0.0059m / 12m;
+        assets["PDBC"] = periods.ToDictionary(ym => ym, ym =>
+        {
+            if (pdbcRet.TryGetValue(ym, out decimal rPdbc))
+                return new AssetMonthlyPoint(ym, rPdbc, "PDBC_ETF", pdbcBars[ym].Close);
+            if (dbcRet.TryGetValue(ym, out decimal rDbc))
+                return new AssetMonthlyPoint(ym, rDbc, "DBC_SisterETF", dbcBars[ym].Close);
+            if (spgsciRet.TryGetValue(ym, out decimal rGsci))
+            {
+                decimal rfMonthly = irxBars.TryGetValue(ym, out var irxBar) ? (irxBar.Close / 100m / 12m) : 0m;
+                return new AssetMonthlyPoint(ym, rGsci + rfMonthly - pdbcMonthlyFee, "SPGSCI_Plus_TBill_FeeAdj");
+            }
+            throw new InvalidOperationException($"PDBC 缺少 {ym} 月份真實歷史報酬");
+        });
+
+        // 13. TLT 美國20+年長期公債 (2002-08~ 實際 TLT ETF; 2000-01~2002-07 VUSTX 先鋒長債基金，重疊期 Corr=0.9917)
+        assets["TLT"] = periods.ToDictionary(ym => ym, ym =>
+        {
+            if (tltRet.TryGetValue(ym, out decimal rTlt))
+                return new AssetMonthlyPoint(ym, rTlt, "TLT_ETF", tltBars[ym].Close);
+            if (vustxRet.TryGetValue(ym, out decimal rVustx))
+                return new AssetMonthlyPoint(ym, rVustx, "VUSTX_UST_LongTerm");
+            throw new InvalidOperationException($"TLT 缺少 {ym} 月份真實歷史報酬");
+        });
+
+        // 14. AGG 美國綜合債券總報酬 (2003-10~ 實際 AGG ETF; 2000-01~2003-09 VBMFX 先鋒總債基金，重疊期 Corr=0.9780)
+        assets["AGG"] = periods.ToDictionary(ym => ym, ym =>
+        {
+            if (aggRet.TryGetValue(ym, out decimal rAgg))
+                return new AssetMonthlyPoint(ym, rAgg, "AGG_ETF", aggBars[ym].Close);
+            if (vbmfxRet.TryGetValue(ym, out decimal rVbmfx))
+                return new AssetMonthlyPoint(ym, rVbmfx, "VBMFX_TotalBond");
+            throw new InvalidOperationException($"AGG 缺少 {ym} 月份真實歷史報酬");
         });
 
         return new AssetUniverse

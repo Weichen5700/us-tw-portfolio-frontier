@@ -139,6 +139,80 @@ for (int yr = 2000; yr <= 2026; yr++)
     Console.WriteLine($"{yr,4} | {spyRes.AnnualReturns[yr],13:P2} | {spyRes.AnnualMaxDrawdowns[yr],14:P2} | {highlight.AnnualReturns[yr],13:P2} | {highlight.AnnualMaxDrawdowns[yr],14:P2} | {goldRes.AnnualReturns[yr],14:P2} | {goldRes.AnnualMaxDrawdowns[yr],15:P2}");
 }
 
+// 主測試五：跨資產類別三時期（2000–2009 / 2010–2019 / 2020–2026）＆ 27 年全期累積報酬、年化 CAGR 與 MDD 橫向對照
+(decimal CumRet, decimal Cagr, decimal Mdd) CalcSubPeriodStats(StrategyBacktestResult res, int startYr, int endYr)
+{
+    decimal eq = 1m;
+    decimal peak = 1m;
+    decimal mdd = 0m;
+    int yrCount = endYr - startYr + 1;
+    foreach (var snap in res.MonthlySeries)
+    {
+        if (snap.Period.Year < startYr || snap.Period.Year > endYr) continue;
+        eq *= (1m + snap.MonthlyReturn);
+        if (eq > peak) peak = eq;
+        decimal dd = peak > 0m ? (eq / peak) - 1m : 0m;
+        if (dd < mdd) mdd = dd;
+    }
+    decimal cagr = (decimal)(Math.Pow((double)eq, 1.0 / yrCount) - 1.0);
+    return (eq - 1m, cagr, mdd);
+}
+
+(decimal CumRet, decimal Cagr, decimal Mdd) CalcAssetRangeStats(string assetCode, YearMonthKey startYm, YearMonthKey endYm)
+{
+    decimal eq = 1m;
+    decimal peak = 1m;
+    decimal mdd = 0m;
+    int months = 0;
+    foreach (var ym in universe.Periods)
+    {
+        if (ym < startYm || ym > endYm) continue;
+        eq *= (1m + universe.GetReturn(assetCode, ym));
+        if (eq > peak) peak = eq;
+        decimal dd = peak > 0m ? (eq / peak) - 1m : 0m;
+        if (dd < mdd) mdd = dd;
+        months++;
+    }
+    decimal cagr = (decimal)(Math.Pow((double)eq, 12.0 / months) - 1.0);
+    return (eq - 1m, cagr, mdd);
+}
+
+Console.WriteLine("\n=== 【主測試五：跨資產類別三時期累積／年化報酬／MDD 橫向對照（SPY · 小型股 IWM · 黃金 GLD · 大宗 PDBC · 長中短綜債）】 ===");
+var refSpecs = new (string Id, string Label)[]
+{
+    ("B01_SPY", "美股大盤 SPY"),
+    ("B03_QQQ", "科技龍頭 QQQ"),
+    ("B13_IWM", "美國小型股 IWM (2000-05前^RUTTR)"),
+    ("B06_SPLV", "美股低波 SPLV"),
+    ("B07_MOM_SPMO", "動能因子 SPMO"),
+    ("B04_0050_TWD", "台灣0050 (TWD)"),
+    ("B12_GLD", "實體黃金 GLD (2004前現貨)"),
+    ("B14_PDBC", "大宗商品 PDBC (14前DBC/06前指數*)"),
+    ("B10_SHY", "美國短債 SHY (1-3Y)"),
+    ("B11_IEF", "美國中債 IEF (7-10Y)"),
+    ("B15_TLT", "美國長債 TLT (20+Y)"),
+    ("B16_AGG", "綜合債券 AGG (Total Bond)")
+};
+
+Console.WriteLine($"{"資產類別",-34} | {"00-09年化(累積/MDD)",24} | {"10-19年化(累積/MDD)",24} | {"20-26年化(累積/MDD)",24} | {"27年全期年化(倍數/MDD)",26}");
+Console.WriteLine(new string('-', 145));
+foreach (var (id, label) in refSpecs)
+{
+    var r = results.First(x => x.Summary.StrategyId == id);
+    var p1 = CalcSubPeriodStats(r, 2000, 2009);
+    var p2 = CalcSubPeriodStats(r, 2010, 2019);
+    var p3 = CalcSubPeriodStats(r, 2020, 2026);
+    var pAll = CalcSubPeriodStats(r, 2000, 2026);
+    string FmtCell((decimal CumRet, decimal Cagr, decimal Mdd) p, bool useMult = false) =>
+        useMult
+            ? $"{p.Cagr,6:P2} ({r.Summary.TotalReturnMultiple,5:F2}x/{p.Mdd,7:P1})"
+            : $"{p.Cagr,6:P2} ({p.CumRet,7:P0}/{p.Mdd,7:P1})";
+    Console.WriteLine($"{label,-34} | {FmtCell(p1),24} | {FmtCell(p2),24} | {FmtCell(p3),24} | {FmtCell(pAll, true),26}");
+}
+var pdbcSinceDbc = CalcAssetRangeStats("PDBC", new YearMonthKey(2006, 3), new YearMonthKey(2026, 12));
+var pdbcSinceInception = CalcAssetRangeStats("PDBC", new YearMonthKey(2014, 12), new YearMonthKey(2026, 12));
+Console.WriteLine($"  * [PDBC 實盤期間核對] 自2006-03(DBC起): 年化={pdbcSinceDbc.Cagr:P2}, 累積={pdbcSinceDbc.CumRet:P1}, MDD={pdbcSinceDbc.Mdd:P2} | 自2014-12(PDBC掛牌起): 年化={pdbcSinceInception.Cagr:P2}, 累積={pdbcSinceInception.CumRet:P1}, MDD={pdbcSinceInception.Mdd:P2}");
+
 // 主測試四：策略 MDD 不變量自動化稽核斷言
 Console.WriteLine("\n=== 【主測試四：策略 MDD 自動化稽核測試 (Assertions)】 ===");
 int auditErrors = 0;
@@ -153,7 +227,9 @@ void AssertCond(bool ok, string desc)
     }
 }
 
-AssertCond(results.All(r => r.AnnualMaxDrawdowns.Count == 27), "52 組策略皆完整包含 2000–2026 共 27 個年度之年內 MDD");
+AssertCond(results.All(r => r.AnnualMaxDrawdowns.Count == 27), $"{results.Count} 組策略皆完整包含 2000–2026 共 27 個年度之年內 MDD");
+AssertCond(new[] { "IWM", "PDBC", "TLT", "AGG", "GLD" }.All(k => universe.Assets[k].Count == 324),
+    "跨資產參考類別（IWM 小型股、PDBC 大宗商品、TLT 長債、AGG 綜債、GLD 黃金）皆完整涵蓋 324 個月無缺值");
 AssertCond(results.All(r => r.AnnualMaxDrawdowns.Values.All(m => m <= 0m && m >= r.Summary.MaxDrawdown - 0.0001m)),
     "所有策略各年度內 MDD 皆 <= 0% 且不深於全期間最大跌幅（數學自洽檢核）");
 AssertCond(results.All(r => r.TopDrawdownEpisodes.Count > 0 && r.TopDrawdownEpisodes[0].Depth == r.Summary.MaxDrawdown),

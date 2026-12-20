@@ -27,7 +27,11 @@ public static class MatrixRunnerAndExporter
             ("B09_MOM_SECTOR", "MOM_SECTOR", "100% 標普九大板塊12-1動能輪動"),
             ("B10_SHY", "SHY", "100% SHY (美國1-3年短債)"),
             ("B11_IEF", "IEF", "100% IEF (美國7-10年中長債)"),
-            ("B12_GLD", "GLD", "100% GLD (實體黃金ETF)")
+            ("B12_GLD", "GLD", "100% GLD (實體黃金ETF)"),
+            ("B13_IWM", "IWM", "100% IWM (美國小型股羅素2000)"),
+            ("B14_PDBC", "PDBC", "100% PDBC (多元化大宗商品期貨)"),
+            ("B15_TLT", "TLT", "100% TLT (美國20+年長期公債)"),
+            ("B16_AGG", "AGG", "100% AGG (美國綜合債券總報酬)")
         };
 
         foreach (var s in singles)
@@ -243,7 +247,7 @@ public static class MatrixRunnerAndExporter
 
         string[] assetOrder =
         [
-            "SPY", "SPYG", "QQQ", "0050_TWD", "TW_USD", "SPLV", "MOM_SPMO", "MOM_MTUM", "MOM_SECTOR", "GLD", "SHY", "IEF"
+            "SPY", "SPYG", "QQQ", "IWM", "0050_TWD", "TW_USD", "SPLV", "MOM_SPMO", "MOM_MTUM", "MOM_SECTOR", "GLD", "PDBC", "SHY", "IEF", "TLT", "AGG"
         ];
 
         // 1. 匯出 2000-01 ~ 2026-12 共 324 個月之所有標的實際月度報酬率與 SPY 前高跌幅 CSV
@@ -406,9 +410,9 @@ public static class MatrixRunnerAndExporter
         sbMd.AppendLine();
         sbMd.AppendLine("## 一、各標的年度含息報酬率總表（2000–2026，單位：%）");
         sbMd.AppendLine();
-        sbMd.AppendLine("| 年度 | SPY | SPYG | QQQ | 台灣0050 (TWD) | SPLV (低波) | 動能 (SPMO體系) | 動能 (MTUM體系) | 黃金 GLD | 短債 SHY | 中長債 IEF |");
-        sbMd.AppendLine("| :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
-        string[] mdCols = ["SPY", "SPYG", "QQQ", "0050_TWD", "SPLV", "MOM_SPMO", "MOM_MTUM", "GLD", "SHY", "IEF"];
+        sbMd.AppendLine("| 年度 | SPY | SPYG | QQQ | 小型股 IWM | 台灣0050 (TWD) | SPLV (低波) | 動能 (SPMO體系) | 動能 (MTUM體系) | 黃金 GLD | 大宗 PDBC | 短債 SHY | 中長債 IEF | 長債 TLT | 綜債 AGG |");
+        sbMd.AppendLine("| :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
+        string[] mdCols = ["SPY", "SPYG", "QQQ", "IWM", "0050_TWD", "SPLV", "MOM_SPMO", "MOM_MTUM", "GLD", "PDBC", "SHY", "IEF", "TLT", "AGG"];
         foreach (var yrGrp in universe.Periods.GroupBy(p => p.Year).OrderBy(g => g.Key))
         {
             sbMd.Append($"| **{yrGrp.Key}** |");
@@ -428,8 +432,8 @@ public static class MatrixRunnerAndExporter
         sbMd.AppendLine();
         sbMd.AppendLine("> 定義：以該年度年初（上年底收盤）淨值為起算基準，追蹤該年度 1～12 月底累積淨值從年內高點回落之最大跌幅（月收盤口徑）。");
         sbMd.AppendLine();
-        sbMd.AppendLine("| 年度 | SPY | SPYG | QQQ | 台灣0050 (TWD) | SPLV (低波) | 動能 (SPMO體系) | 動能 (MTUM體系) | 黃金 GLD | 短債 SHY | 中長債 IEF |");
-        sbMd.AppendLine("| :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
+        sbMd.AppendLine("| 年度 | SPY | SPYG | QQQ | 小型股 IWM | 台灣0050 (TWD) | SPLV (低波) | 動能 (SPMO體系) | 動能 (MTUM體系) | 黃金 GLD | 大宗 PDBC | 短債 SHY | 中長債 IEF | 長債 TLT | 綜債 AGG |");
+        sbMd.AppendLine("| :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
         foreach (var yrGrp in universe.Periods.GroupBy(p => p.Year).OrderBy(g => g.Key))
         {
             sbMd.Append($"| **{yrGrp.Key}** |");
@@ -444,8 +448,8 @@ public static class MatrixRunnerAndExporter
         sbMd.AppendLine();
         sbMd.AppendLine("## 三、各標的逐月實際含息報酬率與 SPY 距前高跌幅總表（324 個月完整明細，單位：%）");
         sbMd.AppendLine();
-        sbMd.AppendLine("| 年月 | SPY收盤價 | SPY距前高跌幅 | SPY | SPYG | QQQ | 台灣0050(TWD) | SPLV(低波) | 動能(SPMO) | 動能(MTUM) | 黃金GLD | 短債SHY | 中長債IEF |");
-        sbMd.AppendLine("| :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
+        sbMd.AppendLine("| 年月 | SPY收盤價 | SPY距前高跌幅 | SPY | SPYG | QQQ | 小型股IWM | 台灣0050(TWD) | SPLV(低波) | 動能(SPMO) | 動能(MTUM) | 黃金GLD | 大宗PDBC | 短債SHY | 中長債IEF | 長債TLT | 綜債AGG |");
+        sbMd.AppendLine("| :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
         foreach (var ym in universe.Periods)
         {
             var spyPt = universe.SpyPriceTracker[ym];

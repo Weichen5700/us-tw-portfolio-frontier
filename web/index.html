@@ -107,7 +107,7 @@
           🧭 18,334 組效率前緣散佈雷達圖
         </button>
         <button type="button" role="tab" id="tab-matrix" aria-selected="false" data-panel="panel-matrix">
-          📊 52 組矩陣大對比可排序總表
+          📊 56 組矩陣大對比可排序總表
         </button>
         <button type="button" role="tab" id="tab-data" aria-selected="false" data-panel="panel-data">
           📅 2000–2026 年與月實際數值庫
@@ -244,6 +244,50 @@
             <div class="diagnosis-box" id="sweet-spot-diagnosis">
               <!-- JS 動態輸出醍醐味診斷評語與三個十年分段年化報酬 -->
             </div>
+
+            <!-- 跨資產類別三時期累積／年化／MDD 參考對照面板 -->
+            <section class="chart-card cross-asset-card" id="cross-asset-era-card" aria-labelledby="cross-asset-title">
+              <div class="chart-header">
+                <div>
+                  <h3 id="cross-asset-title">🧭 跨資產類別三時期（2000–2009 / 2010–2019 / 2020–2026）累積與年化參考對照</h3>
+                  <p class="chart-sub">橫向比較目前自訂策略與 SPY、小型股 IWM、實體黃金 GLD、大宗商品 PDBC、短／中／長／綜合債券在三大總經時代的輪動、累積報酬與最大跌幅 (MDD)。</p>
+                </div>
+                <div class="era-toolbar">
+                  <div class="era-btn-group" role="group" aria-label="資產範圍篩選">
+                    <button type="button" class="era-pill-btn active" data-era-scope="core">核心跨類 (SPY·小型·金·PDBC·債)</button>
+                    <button type="button" class="era-pill-btn" data-era-scope="all">展開全部 13 檔基準</button>
+                  </div>
+                  <div class="era-btn-group" role="group" aria-label="指標顯示模式">
+                    <button type="button" class="era-pill-btn active" data-era-metric="cagr">年化 CAGR 為主</button>
+                    <button type="button" class="era-pill-btn" data-era-metric="cum">區間累積% ($1萬終值)</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="era-chart-wrap">
+                <canvas id="cross-asset-era-chart" aria-label="三大時代跨資產類別年化報酬分組長條對比圖"></canvas>
+              </div>
+
+              <div tabindex="0" role="region" aria-labelledby="cross-asset-table-cap" class="table-wrapper">
+                <table id="cross-asset-era-table">
+                  <caption id="cross-asset-table-cap" class="sr-only">跨資產類別於 2000–2009、2010–2019、2020–2026 與全期 27 年之年化報酬、累積報酬與最大跌幅對照表</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">資產類別 / 基準標的</th>
+                      <th scope="col"><button type="button" class="era-sort-btn" data-era-sort="p00_09" data-label="2000–2009 (10年)">2000–2009 (10年)</button></th>
+                      <th scope="col"><button type="button" class="era-sort-btn" data-era-sort="p10_19" data-label="2010–2019 (10年)">2010–2019 (10年)</button></th>
+                      <th scope="col"><button type="button" class="era-sort-btn" data-era-sort="p20_26" data-label="2020–2026 (7年)">2020–2026 (7年)</button></th>
+                      <th scope="col"><button type="button" class="era-sort-btn" data-era-sort="pAll" data-label="2000–2026 全期">2000–2026 全期</button></th>
+                      <th scope="col"><button type="button" class="era-sort-btn" data-era-sort="mddAll" data-label="27年全期 MDD">27年全期 MDD</button></th>
+                      <th scope="col">快速試算</th>
+                    </tr>
+                  </thead>
+                  <tbody id="cross-asset-era-tbody"></tbody>
+                </table>
+              </div>
+
+              <div class="era-footnote" id="cross-asset-era-footnote"></div>
+            </section>
 
             <!-- 圖表 1：累積資產成長曲線（支援對數 / 線性切換） -->
             <div class="chart-card">
@@ -400,14 +444,14 @@
         </div>
       </div>
 
-      <!-- 分頁 3：52 組矩陣大對比可排序總表 -->
+      <!-- 分頁 3：56 組矩陣大對比可排序總表 -->
       <div role="tabpanel" id="panel-matrix" aria-labelledby="tab-matrix" hidden="until-found">
         <div class="panel-inner">
           <div class="card-block">
             <div class="section-title-row">
               <div>
-                <h3>📊 52 組單一基準、40/40/20 五大股票核心 × 債券 × 黃金避險全矩陣大對比（點擊欄位標題可排序）</h3>
-                <p class="section-desc">完整涵蓋純 SPY、SPYG、QQQ、台灣 0050、SPLV、SPMO、MTUM、黃金 GLD、SHY、IEF 及所有 40/40/20 與黃金防禦組合。</p>
+                <h3>📊 56 組單一基準、40/40/20 五大股票核心 × 債券 × 黃金避險全矩陣大對比（點擊欄位標題可排序）</h3>
+                <p class="section-desc">完整涵蓋純 SPY、SPYG、QQQ、IWM 小型股、台灣 0050、SPLV、SPMO、MTUM、黃金 GLD、大宗 PDBC、SHY/IEF/TLT/AGG 債券及所有 40/40/20 與黃金防禦組合。</p>
               </div>
               <div class="filter-row sort-quick-bar">
                 <button type="button" class="btn-xs" data-quick-sort="mdd">🛡️ 依策略 MDD 最淺排序</button>
@@ -415,8 +459,8 @@
                 <button type="button" class="btn-xs" data-quick-sort="cagr">📈 依年化報酬排序</button>
                 <label for="matrix-category-filter">篩選類別：</label>
                 <select id="matrix-category-filter" class="select-input">
-                  <option value="ALL">顯示全部 52 組策略</option>
-                  <option value="1_單一標的基準">1. 單一標的基準 (12 組)</option>
+                  <option value="ALL">顯示全部 56 組策略</option>
+                  <option value="1_單一標的基準">1. 單一標的基準 (16 組)</option>
                   <option value="2_傳統80/20與台美對照">2. 傳統 80/20 與台美對照 (4 組)</option>
                   <option value="3_核心矩陣">3. 核心 40/40/20 配置矩陣 (25 組)</option>
                   <option value="4_敏感度與實戰驗證">4. 敏感度與實戰驗證 (5 組)</option>
@@ -428,7 +472,7 @@
             <div id="matrix-sort-status" role="status" class="sr-only"></div>
             <div tabindex="0" role="region" aria-labelledby="matrix-table-caption" class="table-wrapper">
               <table id="matrix-sortable-table">
-                <caption id="matrix-table-caption" class="sr-only">52 組基準與資產配置矩陣績效可排序對照總表</caption>
+                <caption id="matrix-table-caption" class="sr-only">56 組基準與資產配置矩陣績效可排序對照總表</caption>
                 <thead>
                   <tr>
                     <th scope="col" data-type="text">
@@ -624,5 +668,6 @@
 
   <script src="data/market_dataset.js"></script>
   <script src="app.js"></script>
+  <script src="cross_asset_eras.js"></script>
 </body>
 </html>

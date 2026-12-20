@@ -20,8 +20,12 @@
     { key: "SPYG", label: "美股成長 SPYG（標普500成長）", group: "進攻股票" },
     { key: "MOM_MTUM", label: "動能對照 MTUM（MSCI美國動能）", group: "進攻股票" },
     { key: "GLD", label: "實體黃金 GLD（抗危機避險，2004-11前為GC=F/LBMA）", group: "抗通膨避險" },
+    { key: "PDBC", label: "大宗商品 PDBC（多元商品期貨，2014前DBC/06前指數*）", group: "抗通膨避險" },
+    { key: "IWM", label: "美股小型股 IWM（羅素2000，2000-05前^RUTTR）", group: "小型股" },
     { key: "SHY", label: "美國短債 SHY（1-3年期公債）", group: "保護子彈" },
-    { key: "IEF", label: "美國中債 IEF（7-10年期公債）", group: "降息護盾" }
+    { key: "IEF", label: "美國中債 IEF（7-10年期公債）", group: "降息護盾" },
+    { key: "TLT", label: "美國長債 TLT（20+年期長天期公債，2002前VUSTX）", group: "長債避險" },
+    { key: "AGG", label: "綜合債券 AGG（美國整體債市，2003前VBMFX）", group: "綜合債券" }
   ];
 
   // 九大實證與黃金配置路線（優先呈現 100% 真實數據無推測模型＋黃金避險組合）
@@ -353,7 +357,7 @@
                 holdings.SHY = 0;
               }
             } else if (cfg.dipMode === 2) {
-              for (const bKey of ["SHY", "IEF"]) {
+              for (const bKey of ["SHY", "IEF", "TLT", "AGG"]) {
                 if (holdings[bKey] > 0) {
                   liquidated += holdings[bKey];
                   holdings[bKey] = 0;
@@ -1015,7 +1019,7 @@
   function renderSweetSpotDiagnosis() {
     const s = currentSimResult;
     const spy = benchmarkSpyResult;
-    const bondWeight = ((s.normWeights.SHY || 0) + (s.normWeights.IEF || 0)) * 100;
+    const bondWeight = ((s.normWeights.SHY || 0) + (s.normWeights.IEF || 0) + (s.normWeights.TLT || 0) + (s.normWeights.AGG || 0)) * 100;
     const eqWeight = 100 - bondWeight;
 
     let verdict = "";
@@ -1035,11 +1039,16 @@
     document.getElementById("sweet-spot-diagnosis").innerHTML = `
       <div>${verdict}</div>
       <div class="subperiod-pills">
-        <span class="sub-pill">📌 <strong>2000–2009 泡沫與海嘯十年</strong>：年化 <strong>${fmtPct(s.sub00_09)}</strong>（同期純 SPY 為 -1.03%）</span>
-        <span class="sub-pill">📌 <strong>2010–2019 擴張長牛十年</strong>：年化 <strong>${fmtPct(s.sub10_19)}</strong>（同期純 SPY 為 +13.43%）</span>
-        <span class="sub-pill">📌 <strong>2020–2026 疫情升息近七年（常態持有期）</strong>：年化 <strong>${fmtPct(s.sub20_26)}</strong>（同期純 SPY 為 +12.90%）</span>
+        <span class="sub-pill">📌 <strong>2000–2009 泡沫與海嘯十年</strong>：年化 <strong>${fmtPct(s.sub00_09)}</strong>（同期純 SPY 為 ${fmtPct(spy.sub00_09)}）</span>
+        <span class="sub-pill">📌 <strong>2010–2019 擴張長牛十年</strong>：年化 <strong>${fmtPct(s.sub10_19)}</strong>（同期純 SPY 為 ${fmtPct(spy.sub10_19)}）</span>
+        <span class="sub-pill">📌 <strong>2020–2026 疫情升息近七年（常態持有期）</strong>：年化 <strong>${fmtPct(s.sub20_26)}</strong>（同期純 SPY 為 ${fmtPct(spy.sub20_26)}）</span>
       </div>
     `;
+
+    window.__LATEST_SIM_STATE__ = { s, spy, state };
+    if (typeof window.renderCrossAssetEras === "function") {
+      window.renderCrossAssetEras({ s, spy, state });
+    }
   }
 
   function extractTopEpisodes(monthlySeries, initialCapital, topCount = 5) {
