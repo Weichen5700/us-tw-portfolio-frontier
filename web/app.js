@@ -779,6 +779,7 @@
     requestAnimationFrame(() => {
       drawEquityChart();
       drawDrawdownChart();
+      drawAnnualMddChart();
       drawFrontierChart();
     });
   }
@@ -842,6 +843,7 @@
       requestAnimationFrame(() => {
         drawEquityChart();
         drawDrawdownChart();
+        drawAnnualMddChart();
         drawFrontierChart();
       });
     });
@@ -882,12 +884,15 @@
     renderBenchmarkCompareBanner();
     renderKpiCards();
     renderSweetSpotDiagnosis();
+    renderStrategyMddAuditPanel();
     renderSimAnnualSummaryTable();
     renderTriggerLogTable();
+    renderMatrixCrisisMddTable();
     renderAnnualComparisonTable();
     renderMonthlyDataTable();
     drawEquityChart();
     drawDrawdownChart();
+    drawAnnualMddChart();
     drawFrontierChart();
   }
 
@@ -1033,6 +1038,135 @@
         <span class="sub-pill">📌 <strong>2000–2009 泡沫與海嘯十年</strong>：年化 <strong>${fmtPct(s.sub00_09)}</strong>（同期純 SPY 為 -1.03%）</span>
         <span class="sub-pill">📌 <strong>2010–2019 擴張長牛十年</strong>：年化 <strong>${fmtPct(s.sub10_19)}</strong>（同期純 SPY 為 +13.43%）</span>
         <span class="sub-pill">📌 <strong>2020–2026 疫情升息近七年（常態持有期）</strong>：年化 <strong>${fmtPct(s.sub20_26)}</strong>（同期純 SPY 為 +12.90%）</span>
+      </div>
+    `;
+  }
+
+  function extractTopEpisodes(monthlySeries, initialCapital, topCount = 5) {
+    const raw = [];
+    let peakEq = initialCapital;
+    let peakYm = "1999-12";
+    let inDd = false;
+    let worstDepth = 0;
+    let troughYm = peakYm;
+
+    for (let i = 0; i < monthlySeries.length; i++) {
+      const m = monthlySeries[i];
+      if (m.equity >= peakEq) {
+        if (inDd && worstDepth < 0) {
+          const pkIdx = peakYm === "1999-12" ? -1 : DATA.periods.indexOf(peakYm);
+          raw.push({ peakYm, troughYm, recoveryYm: m.ym, depth: worstDepth, months: i - pkIdx });
+        }
+        peakEq = m.equity;
+        peakYm = m.ym;
+        inDd = false;
+        worstDepth = 0;
+      } else {
+        inDd = true;
+        const dd = peakEq > 0 ? (m.equity / peakEq) - 1 : 0;
+        if (dd < worstDepth) {
+          worstDepth = dd;
+          troughYm = m.ym;
+        }
+      }
+    }
+    if (inDd && worstDepth < 0) {
+      const lastIdx = monthlySeries.length - 1;
+      const pkIdx = peakYm === "1999-12" ? -1 : DATA.periods.indexOf(peakYm);
+      raw.push({ peakYm, troughYm, recoveryYm: null, depth: worstDepth, months: lastIdx - pkIdx });
+    }
+    return raw.sort((a, b) => a.depth - b.depth).slice(0, topCount);
+  }
+
+  function summarizeAnnualMddDist(annualMdds) {
+    const vals = Object.values(annualMdds);
+    const total = vals.length || 1;
+    const avg = vals.reduce((a, b) => a + b, 0) / total;
+    const worst = vals.reduce((a, b) => Math.min(a, b), 0);
+    return {
+      total,
+      avg,
+      worst,
+      under5: vals.filter(d => d >= -0.05).length,
+      b5to15: vals.filter(d => d < -0.05 && d >= -0.15).length,
+      b15to25: vals.filter(d => d < -0.15 && d >= -0.25).length,
+      over25: vals.filter(d => d < -0.25).length
+    };
+  }
+
+  function renderStrategyMddAuditPanel() {
+    const el = document.getElementById("strategy-mdd-audit-container");
+    if (!el) return;
+    const s = currentSimResult;
+    const noDip = currentNoDipResult;
+    const spy = benchmarkSpyResult;
+
+    const curDist = summarizeAnnualMddDist(s.annualMdds);
+    const noDipDist = summarizeAnnualMddDist(noDip.annualMdds);
+    const spyDist = summarizeAnnualMddDist(spy.annualMdds);
+    const episodes = extractTopEpisodes(s.monthlySeries, 10000, 5);
+
+    const rows = [
+      { label: "超穩年 (≤ 5%)", c: curDist.under5, sc: spyDist.under5, color: "var(--pos)" },
+      { label: "可控年 (5%～15%)", c: curDist.b5to15, sc: spyDist.b5to15, color: "var(--accent)" },
+      { label: "警戒年 (15%～25%)", c: curDist.b15to25, sc: spyDist.b15to25, color: "var(--gold)" },
+      { label: "重挫年 (> 25%)", c: curDist.over25, sc: spyDist.over25, color: "var(--neg)" }
+    ];
+
+    el.innerHTML = `
+      <div class="mdd-audit-card">
+        <h4>🛡️ 策略年度內 MDD 壓力分佈體檢（2000–2026 共 27 年）</h4>
+        <p class="mdd-audit-sub">檢驗此策略在每一個獨立年度內所承受的回撤深度頻率，對比同比例無抄底與 100% SPY。</p>
+        <div class="mdd-summary-pills">
+          <div class="mdd-pill-box">
+            <span class="mdd-pill-label">27 年平均年度 MDD</span>
+            <span class="mdd-pill-val text-gold">${(curDist.avg * 100).toFixed(2)}%</span>
+          </div>
+          <div class="mdd-pill-box">
+            <span class="mdd-pill-label">無抄底平均年 MDD</span>
+            <span class="mdd-pill-val">${(noDipDist.avg * 100).toFixed(2)}%</span>
+          </div>
+          <div class="mdd-pill-box">
+            <span class="mdd-pill-label">100% SPY 平均年 MDD</span>
+            <span class="mdd-pill-val text-neg">${(spyDist.avg * 100).toFixed(2)}%</span>
+          </div>
+        </div>
+        <div class="mdd-dist-list">
+          ${rows.map(r => `
+            <div class="mdd-dist-row">
+              <span>${r.label}</span>
+              <div class="mdd-bar-track"><div class="mdd-bar-fill" style="width:${(r.c / curDist.total) * 100}%;background:${r.color}"></div></div>
+              <span style="text-align:end"><strong>${r.c} 年</strong> <small style="color:var(--text-secondary)">(SPY ${r.sc} 年)</small></span>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+
+      <div class="mdd-audit-card">
+        <h4>📉 策略歷史前 5 大獨立深跌波段明細（Peak → Trough → 創高復甦）</h4>
+        <p class="mdd-audit-sub">除全期最深這一次外，同步檢視其他 4 次股災波段的跌幅與套牢解套月數。</p>
+        <table class="mdd-ep-table">
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">波段 MDD</th>
+              <th scope="col">高點 → 谷底</th>
+              <th scope="col">復甦創高</th>
+              <th scope="col">套牢</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${episodes.length === 0 ? `<tr><td colspan="5" style="text-align:center">無水下回撤紀錄</td></tr>` : episodes.map((ep, idx) => `
+              <tr>
+                <th scope="row">#${idx + 1}</th>
+                <td class="${ep.depth <= -0.25 ? "text-neg" : "text-gold"}"><strong>${(ep.depth * 100).toFixed(2)}%</strong></td>
+                <td>${ep.peakYm} → ${ep.troughYm}</td>
+                <td>${ep.recoveryYm || "尚未復甦"}</td>
+                <td><strong>${ep.months} 月</strong></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
       </div>
     `;
   }
@@ -1308,6 +1442,98 @@
     plotDdLine(sCur, colors.accent, colors.accentFill, 2.5);
 
     canvas._chartMeta = { pad, pw, ph, n, sCur, sSpy, sQqq };
+  }
+
+  function drawAnnualMddChart() {
+    const canvas = document.getElementById("annual-mdd-chart-canvas");
+    if (!canvas || canvas.offsetParent === null) return;
+    const { ctx, w, h } = setupHiDpiCanvas(canvas);
+    const colors = getThemeColors();
+
+    const pad = { top: 20, right: 20, bottom: 32, left: 56 };
+    const pw = w - pad.left - pad.right;
+    const ph = h - pad.top - pad.bottom;
+    if (pw <= 10 || ph <= 10) return;
+
+    const years = Object.keys(currentSimResult.annualReturns).map(Number).sort((a, b) => a - b);
+    const m = years.length;
+    const maxRet = Math.max(0.40, ...years.map(y => Math.max(currentSimResult.annualReturns[y], benchmarkSpyResult.annualReturns[y])));
+    const minVal = Math.min(-0.42, ...years.map(y => Math.min(currentSimResult.annualMdds[y], benchmarkSpyResult.annualMdds[y], currentSimResult.annualReturns[y])));
+    const span = maxRet - minVal;
+    const yAt = (v) => pad.top + ((maxRet - v) / span) * ph;
+    const yZero = yAt(0);
+
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.textAlign = "right";
+    for (const tick of [0.50, 0.30, 0.15, 0, -0.15, -0.30, -0.40]) {
+      if (tick > maxRet + 0.05 || tick < minVal - 0.05) continue;
+      const y = yAt(tick);
+      ctx.save();
+      ctx.strokeStyle = tick === 0 ? colors.border : colors.grid;
+      ctx.lineWidth = tick === 0 ? 1.5 : 1;
+      ctx.beginPath();
+      ctx.moveTo(pad.left, y);
+      ctx.lineTo(pad.left + pw, y);
+      ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = tick === 0 ? colors.text : colors.muted;
+      ctx.fillText(`${(tick * 100).toFixed(0)}%`, pad.left - 8, y + 4);
+    }
+
+    const slotW = pw / m;
+    const barW = Math.max(6, Math.min(18, slotW * 0.62));
+
+    years.forEach((yr, idx) => {
+      const cx = pad.left + (idx + 0.5) * slotW;
+      const simR = currentSimResult.annualReturns[yr];
+      const spyR = benchmarkSpyResult.annualReturns[yr];
+      const simM = currentSimResult.annualMdds[yr];
+      const spyM = benchmarkSpyResult.annualMdds[yr];
+
+      // 下半部：全押 SPY 當年內 MDD 背景寬柱
+      ctx.fillStyle = "rgba(248, 113, 113, 0.24)";
+      const ySpyMdd = yAt(spyM);
+      ctx.fillRect(cx - barW * 0.62, yZero, barW * 1.24, ySpyMdd - yZero);
+
+      // 下半部：目前策略當年內 MDD 前景實心柱
+      ctx.fillStyle = colors.gold;
+      const yCurMdd = yAt(simM);
+      ctx.fillRect(cx - barW * 0.38, yZero, barW * 0.76, yCurMdd - yZero);
+
+      // 上／下半部：策略當年報酬率實心柱
+      if (simR >= 0) {
+        const yRet = yAt(simR);
+        ctx.fillStyle = colors.pos;
+        ctx.fillRect(cx - barW * 0.38, yRet, barW * 0.76, yZero - yRet);
+      } else {
+        ctx.fillStyle = colors.accent;
+        ctx.fillRect(cx - barW * 0.22, yZero, barW * 0.44, yAt(simR) - yZero);
+      }
+
+      // SPY 當年報酬圓點標記
+      ctx.beginPath();
+      ctx.arc(cx, yAt(spyR), 3.1, 0, Math.PI * 2);
+      ctx.fillStyle = colors.spyLine;
+      ctx.fill();
+
+      if (idx % 2 === 0 || idx === m - 1) {
+        ctx.textAlign = "center";
+        ctx.fillStyle = colors.muted;
+        ctx.fillText(String(yr).slice(2), cx, pad.top + ph + 18);
+      }
+    });
+
+    canvas._annualMeta = { pad, pw, ph, years };
+
+    const legend = document.getElementById("annual-mdd-legend");
+    if (legend) {
+      legend.innerHTML = `
+        <span class="legend-item"><span class="legend-swatch" style="background:${colors.pos}"></span>★ 策略年度報酬</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:${colors.gold}"></span>★ 策略當年內 MDD（越短越抗跌）</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:rgba(248,113,113,0.45)"></span>100% SPY 當年內 MDD</span>
+        <span class="legend-item"><span class="legend-swatch" style="background:${colors.spyLine}"></span>100% SPY 年報酬（圓點）</span>
+      `;
+    }
   }
 
   function bindTimeChartHover(canvasId, tooltipId, formatter) {
@@ -1643,6 +1869,52 @@
         row.hidden = (cat !== "ALL" && !row.dataset.category.startsWith(cat));
       }
     });
+
+    // 快速排序按鈕（專注策略 MDD / 卡瑪 / 年化）
+    document.querySelectorAll("button[data-quick-sort]").forEach(qBtn => {
+      qBtn.addEventListener("click", () => {
+        const mode = qBtn.dataset.quickSort;
+        const targetText = mode === "mdd" ? "最大跌幅" : (mode === "calmar" ? "卡瑪比率" : "年化報酬");
+        const headerBtn = [...table.tHead.querySelectorAll("button[data-sort-btn]")].find(b => b.textContent.includes(targetText));
+        if (!headerBtn) return;
+        const th = headerBtn.closest("th");
+        // MDD 希望最淺（數值越大如 -13% > -50%）排在最上方 => descending；Calmar / CAGR 同為 descending
+        if (th.getAttribute("aria-sort") === "descending") {
+          th.setAttribute("aria-sort", "ascending");
+        }
+        headerBtn.click();
+      });
+    });
+  }
+
+  function renderMatrixCrisisMddTable() {
+    const tbody = document.getElementById("matrix-crisis-mdd-tbody");
+    if (!tbody || !currentSimResult) return;
+    const crisisYears = [2001, 2002, 2008, 2009, 2011, 2018, 2020, 2022, 2026];
+    const items = [
+      { name: "★ 您目前自訂策略（即時）", res: currentSimResult, highlight: true },
+      { name: "同比例無抄底（純靜態持有）", res: currentNoDipResult, highlight: false },
+      ...SWEET_SPOT_RECIPES.map(r => ({ name: r.tag, res: runClientBacktest(r), highlight: false })),
+      { name: "基準：100% 全投 SPY", res: benchmarkSpyResult, highlight: false }
+    ];
+
+    tbody.innerHTML = items.map(it => {
+      const mdds = it.res.annualMdds;
+      const avgYrMdd = Object.values(mdds).reduce((a, b) => a + b, 0) / Object.keys(mdds).length;
+      const yrCells = crisisYears.map(y => {
+        const v = mdds[y];
+        const cls = v <= -0.25 ? "text-neg" : (v <= -0.15 ? "text-gold" : (v >= -0.05 ? "text-pos" : ""));
+        return `<td class="${cls}">${fmtPct(v, 2, false)}</td>`;
+      }).join("");
+      return `
+        <tr${it.highlight ? ' style="background:color-mix(in srgb, var(--accent) 8%, transparent)"' : ""}>
+          <th scope="row" style="white-space:normal;min-inline-size:240px">${it.name}</th>
+          <td class="${it.res.maxDrawdown >= -0.25 ? "text-pos" : (it.res.maxDrawdown >= -0.35 ? "text-gold" : "text-neg")}"><strong>${fmtPct(it.res.maxDrawdown, 2, false)}</strong></td>
+          ${yrCells}
+          <td class="text-gold"><strong>${fmtPct(avgYrMdd, 2, false)}</strong></td>
+        </tr>
+      `;
+    }).join("");
   }
 
   function renderSimAnnualSummaryTable() {
@@ -1653,6 +1925,7 @@
       const simR = currentSimResult.annualReturns[yr];
       const spyR = benchmarkSpyResult.annualReturns[yr];
       const simM = currentSimResult.annualMdds[yr];
+      const noDipM = currentNoDipResult.annualMdds[yr];
       const spyM = benchmarkSpyResult.annualMdds[yr];
       const savedMdd = (Math.abs(spyM) - Math.abs(simM)) * 100;
       return `
@@ -1661,6 +1934,7 @@
           <td class="${simR >= 0 ? "text-pos" : "text-neg"}" style="font-weight:700">${fmtPct(simR)}</td>
           <td class="${spyR >= 0 ? "text-pos" : "text-neg"}">${fmtPct(spyR)}</td>
           <td class="text-gold" style="font-weight:700">${fmtPct(simM, 2, false)}</td>
+          <td>${fmtPct(noDipM, 2, false)}</td>
           <td class="${spyM <= -0.15 ? "text-neg" : ""}">${fmtPct(spyM, 2, false)}</td>
           <td class="${savedMdd >= 0 ? "text-pos" : "text-neg"}"><strong>${savedMdd >= 0 ? "+" : ""}${savedMdd.toFixed(2)}%</strong></td>
         </tr>
@@ -1835,12 +2109,47 @@
     <div>100% QQQ 對照：${(meta.sQqq[idx].dd * 100).toFixed(2)}%</div>
   `);
 
+  (function bindAnnualMddHover() {
+    const canvas = document.getElementById("annual-mdd-chart-canvas");
+    const tip = document.getElementById("annual-mdd-tooltip");
+    if (!canvas || !tip) return;
+    canvas.addEventListener("mousemove", (e) => {
+      const meta = canvas._annualMeta;
+      if (!meta) return;
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      if (mx < meta.pad.left || mx > meta.pad.left + meta.pw) { tip.hidden = true; return; }
+      const idx = Math.min(meta.years.length - 1, Math.max(0, Math.floor(((mx - meta.pad.left) / meta.pw) * meta.years.length)));
+      const yr = meta.years[idx];
+      const simR = currentSimResult.annualReturns[yr];
+      const spyR = benchmarkSpyResult.annualReturns[yr];
+      const simM = currentSimResult.annualMdds[yr];
+      const noDipM = currentNoDipResult.annualMdds[yr];
+      const spyM = benchmarkSpyResult.annualMdds[yr];
+      const saved = (Math.abs(spyM) - Math.abs(simM)) * 100;
+      tip.innerHTML = `
+        <div style="font-weight:700;margin-bottom:0.2rem">${yr} 年策略 MDD 與報酬對比</div>
+        <div>★ 策略年報酬：<strong>${fmtPct(simR)}</strong>（SPY：${fmtPct(spyR)}）</div>
+        <div style="color:var(--gold)">★ 策略當年內 MDD：<strong>${fmtPct(simM, 2, false)}</strong></div>
+        <div>同比例無抄底年 MDD：${fmtPct(noDipM, 2, false)}</div>
+        <div>100% SPY 當年內 MDD：${fmtPct(spyM, 2, false)}</div>
+        <div style="color:${saved >= 0 ? "var(--pos)" : "var(--neg)"};margin-top:0.15rem">當年少跌保護：<strong>${saved >= 0 ? "+" : ""}${saved.toFixed(2)}%</strong></div>
+      `;
+      tip.hidden = false;
+      const leftPos = mx + 16 + 260 > rect.width ? Math.max(8, mx - 265) : mx + 16;
+      tip.style.left = `${leftPos}px`;
+      tip.style.top = "14px";
+    });
+    canvas.addEventListener("mouseleave", () => { tip.hidden = true; });
+  })();
+
   renderRecipeCards();
   updateAllSimulationViews();
 
   window.addEventListener("resize", () => {
     drawEquityChart();
     drawDrawdownChart();
+    drawAnnualMddChart();
     drawFrontierChart();
   });
 })();

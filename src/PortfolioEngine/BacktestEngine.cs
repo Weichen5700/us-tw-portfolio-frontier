@@ -45,6 +45,17 @@ public sealed record StrategyMonthlySnapshot(
     string EventNote);
 
 /// <summary>
+/// 策略獨立深跌波段紀錄（高點起跌至重新創高復甦為止）
+/// </summary>
+public sealed record DrawdownEpisode(
+    int Rank,
+    YearMonthKey PeakPeriod,
+    YearMonthKey TroughPeriod,
+    YearMonthKey? RecoveryPeriod,
+    decimal Depth,
+    int DurationMonths);
+
+/// <summary>
 /// 完整策略回測結果
 /// </summary>
 public sealed record StrategyBacktestResult(
@@ -52,7 +63,8 @@ public sealed record StrategyBacktestResult(
     StrategySummary Summary,
     IReadOnlyList<StrategyMonthlySnapshot> MonthlySeries,
     IReadOnlyDictionary<int, decimal> AnnualReturns,
-    IReadOnlyDictionary<int, decimal> AnnualMaxDrawdowns);
+    IReadOnlyDictionary<int, decimal> AnnualMaxDrawdowns,
+    IReadOnlyList<DrawdownEpisode> TopDrawdownEpisodes);
 
 /// <summary>
 /// 金融級 decimal 資產配置與跨年跌破 38% 分三次買進 QQQ 回測引擎
@@ -340,6 +352,63 @@ public static class BacktestEngine
             triggerCount,
             string.Join(" ; ", triggerLogs));
 
-        return new StrategyBacktestResult(config, summary, snapshots, annualReturns, annualMaxDrawdowns);
+        var topEpisodes = ExtractTopDrawdownEpisodes(snapshots, DefaultInitialCapital, 5);
+
+        return new StrategyBacktestResult(config, summary, snapshots, annualReturns, annualMaxDrawdowns, topEpisodes);
+    }
+
+    /// <summary>
+    /// 提取策略全期間前 N 大獨立深跌波段（峰谷深度、起跌月、落底月、復甦月與套牢月數）
+    /// </summary>
+    private static List<DrawdownEpisode> ExtractTopDrawdownEpisodes(
+        IReadOnlyList<StrategyMonthlySnapshot> snapshots,
+        decimal initialCapital,
+        int topCount)
+    {
+        var rawEpisodes = new List<(YearMonthKey PeakYm, YearMonthKey TroughYm, YearMonthKey? RecYm, decimal Depth, int Months)>();
+        decimal peakEq = initialCapital;
+        YearMonthKey peakYm = new(1999, 12);
+        bool inDrawdown = false;
+        decimal worstDepth = 0m;
+        YearMonthKey troughYm = peakYm;
+
+        foreach (var s in snapshots)
+        {
+            if (s.EndEquity >= peakEq)
+            {
+                if (inDrawdown && worstDepth < 0m)
+                {
+                    int months = ((s.Period.Year - peakYm.Year) * 12) + (s.Period.Month - peakYm.Month);
+                    rawEpisodes.Add((peakYm, troughYm, s.Period, worstDepth, months));
+                }
+                peakEq = s.EndEquity;
+                peakYm = s.Period;
+                inDrawdown = false;
+                worstDepth = 0m;
+            }
+            else
+            {
+                inDrawdown = true;
+                decimal dd = peakEq > 0m ? (s.EndEquity / peakEq) - 1m : 0m;
+                if (dd < worstDepth)
+                {
+                    worstDepth = dd;
+                    troughYm = s.Period;
+                }
+            }
+        }
+
+        if (inDrawdown && worstDepth < 0m)
+        {
+            var lastYm = snapshots[^1].Period;
+            int months = ((lastYm.Year - peakYm.Year) * 12) + (lastYm.Month - peakYm.Month);
+            rawEpisodes.Add((peakYm, troughYm, null, worstDepth, months));
+        }
+
+        return rawEpisodes
+            .OrderBy(e => e.Depth)
+            .Take(topCount)
+            .Select((e, idx) => new DrawdownEpisode(idx + 1, e.PeakYm, e.TroughYm, e.RecYm, e.Depth, e.Months))
+            .ToList();
     }
 }

@@ -571,6 +571,7 @@
     renderRouteCards();
     renderBenchmarkCards(usPar.label);
     renderKpiAndDiagnosis(usPar.label);
+    renderTwMddAudit();
     renderAnnualTable(startIdx);
     drawEquityChart();
     drawDdChart();
@@ -692,6 +693,93 @@
     document.getElementById("tw-diagnosis-box").innerHTML = `
       <div>
         💡 <strong>雙線對照判讀：</strong>這套臺股組合在 ${resTw.yrs.toFixed(1)} 年間繳出 <strong>${(resTw.rate * 100).toFixed(2)}%</strong> 年化報酬率與 <strong>${(resTw.mdd * 100).toFixed(2)}%</strong> 最大跌幅${maintTip}；同期 100% 0050 雖然受益於近年半導體爆發而有 ${(res0050.rate * 100).toFixed(2)}% 年化，但須承受 ${(res0050.mdd * 100).toFixed(2)}% 回檔。
+      </div>
+    `;
+  }
+
+  function renderTwMddAudit() {
+    const el = document.getElementById("tw-mdd-audit-container");
+    if (!el) return;
+    const yrs = Object.keys(resTw.annualMdds).map(Number).sort((a, b) => a - b);
+    const summarize = (mddObj) => {
+      const arr = yrs.map(y => mddObj[y] ?? 0);
+      return {
+        avg: arr.reduce((a, b) => a + b, 0) / (arr.length || 1),
+        under5: arr.filter(d => d >= -0.05).length,
+        b5to15: arr.filter(d => d < -0.05 && d >= -0.15).length,
+        b15to25: arr.filter(d => d < -0.15 && d >= -0.25).length,
+        over25: arr.filter(d => d < -0.25).length
+      };
+    };
+    const td = summarize(resTw.annualMdds);
+    const d50 = summarize(res0050.annualMdds);
+    const dSpy = summarize(resSpy.annualMdds);
+
+    const rawEps = [];
+    let pkEq = 100;
+    let pkYm = "起始基準", inDd = false, wDepth = 0, trYm = pkYm, pkIdx = -1;
+    for (let k = 0; k < resTw.series.length; k++) {
+      const m = resTw.series[k];
+      if (m.eq >= pkEq) {
+        if (inDd && wDepth < 0) {
+          rawEps.push({ peakYm: pkYm, troughYm: trYm, recoveryYm: m.ym, depth: wDepth, months: k - pkIdx });
+        }
+        pkEq = m.eq; pkYm = m.ym; pkIdx = k; inDd = false; wDepth = 0;
+      } else {
+        inDd = true;
+        const dd = pkEq > 0 ? (m.eq / pkEq) - 1 : 0;
+        if (dd < wDepth) { wDepth = dd; trYm = m.ym; }
+      }
+    }
+    if (inDd && wDepth < 0) {
+      rawEps.push({ peakYm: pkYm, troughYm: trYm, recoveryYm: null, depth: wDepth, months: (resTw.series.length - 1) - pkIdx });
+    }
+    const topEps = rawEps.sort((a, b) => a.depth - b.depth).slice(0, 3);
+
+    const rows = [
+      { label: "超穩年 (≤ 5%)", c: td.under5, c50: d50.under5, color: "var(--pos)" },
+      { label: "可控年 (5%～15%)", c: td.b5to15, c50: d50.b5to15, color: "var(--accent)" },
+      { label: "警戒年 (15%～25%)", c: td.b15to25, c50: d50.b15to25, color: "var(--gold)" },
+      { label: "重挫年 (> 25%)", c: td.over25, c50: d50.over25, color: "var(--neg)" }
+    ];
+
+    el.innerHTML = `
+      <div class="mdd-audit-card">
+        <h4>🛡️ 臺股策略年度內 MDD 壓力分佈（共 ${yrs.length} 個年度）</h4>
+        <p class="mdd-audit-sub">對照目前臺股路線、100% 0050 與 100% SPY 於各年度內之平均回撤與分佈年數。</p>
+        <div class="mdd-summary-pills">
+          <div class="mdd-pill-box"><span class="mdd-pill-label">目前策略均年 MDD</span><span class="mdd-pill-val text-gold">${(td.avg * 100).toFixed(2)}%</span></div>
+          <div class="mdd-pill-box"><span class="mdd-pill-label">0050 均年 MDD</span><span class="mdd-pill-val text-neg">${(d50.avg * 100).toFixed(2)}%</span></div>
+          <div class="mdd-pill-box"><span class="mdd-pill-label">SPY 均年 MDD</span><span class="mdd-pill-val">${(dSpy.avg * 100).toFixed(2)}%</span></div>
+        </div>
+        <div class="mdd-dist-list">
+          ${rows.map(r => `
+            <div class="mdd-dist-row">
+              <span>${r.label}</span>
+              <div class="mdd-bar-track"><div class="mdd-bar-fill" style="width:${(r.c / (yrs.length || 1)) * 100}%;background:${r.color}"></div></div>
+              <span style="text-align:end"><strong>${r.c} 年</strong> <small style="color:var(--text-secondary)">(0050 ${r.c50}年)</small></span>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+
+      <div class="mdd-audit-card">
+        <h4>📉 臺股策略前 3 大獨立深跌波段明細</h4>
+        <p class="mdd-audit-sub">檢視該時間窗內最深三次獨立水下回撤波段與創高解套月數。</p>
+        <table class="mdd-ep-table">
+          <thead><tr><th scope="col">#</th><th scope="col">波段 MDD</th><th scope="col">高點 → 谷底</th><th scope="col">復甦創高</th><th scope="col">套牢</th></tr></thead>
+          <tbody>
+            ${topEps.length === 0 ? `<tr><td colspan="5" style="text-align:center">無水下回撤紀錄</td></tr>` : topEps.map((ep, i) => `
+              <tr>
+                <th scope="row">#${i + 1}</th>
+                <td class="${ep.depth <= -0.25 ? "text-neg" : "text-gold"}"><strong>${(ep.depth * 100).toFixed(2)}%</strong></td>
+                <td>${ep.peakYm} → ${ep.troughYm}</td>
+                <td>${ep.recoveryYm || "尚未復甦"}</td>
+                <td><strong>${ep.months} 月</strong></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
       </div>
     `;
   }

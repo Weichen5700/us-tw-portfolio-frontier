@@ -80,13 +80,93 @@ foreach (var snap in highlight.MonthlySeries.Where(x => !string.IsNullOrEmpty(x.
     Console.WriteLine($"  {snap.Period}: 淨值={snap.EndEquity:F2}, 當月報酬={snap.MonthlyReturn:P2}, 回撤={snap.Drawdown:P2}, QQQ權重={snap.QqqWeightAtEnd:P1} | {snap.EventNote}");
 }
 
-// 印出 2000–2026 逐年「年度報酬率 / 年度內最大跌幅 (Intra-Year MDD)」對照總表
+// 印出 2000–2026 核心策略 MDD 體檢與逐年對照總表
 var spyRes = results.First(r => r.Summary.StrategyId == "B01_SPY");
 var goldRes = results.First(r => r.Summary.StrategyId == "G06_15SPY_25_0050_5GLD_25SHY_30IEF_DipAll");
+var m1Res = results.First(r => r.Summary.StrategyId == "M1_SPY_SPLV_20SHY_Dip20");
+var g04Res = results.First(r => r.Summary.StrategyId == "G04_35SPMO_20SPLV_5GLD_20SHY_20IEF_DipAll");
+var g05Res = results.First(r => r.Summary.StrategyId == "G05_25SPMO_25SPLV_10GLD_20SHY_20IEF_DipAll");
+var permRes = results.First(r => r.Summary.StrategyId == "G01_Permanent_25each_NoDip");
+
+Console.WriteLine("\n=== 【主測試一：核心策略 MDD 深度體檢（全期 MDD、27年平均年內MDD、年度MDD壓力分佈）】 ===");
+var focusList = new[]
+{
+    ("基準 100% SPY", spyRes),
+    ("經典低波 M1 (40SPY+40SPLV+20SHY|破38%)", m1Res),
+    ("雙因子 M3 (40SPMO+40SPLV+20SHY|破38%)", highlight),
+    ("零模型5%金 G06 (15SPY+25_0050+5金+55債)", goldRes),
+    ("雙因子10%金 G05 (25SPMO+25SPLV+10金+40債)", g05Res),
+    ("永久組合改良 G01 (25×4 無抄底)", permRes)
+};
+
+foreach (var (title, res) in focusList)
+{
+    var yrMdds = res.AnnualMaxDrawdowns.Values.ToList();
+    decimal avgYrMdd = yrMdds.Average();
+    decimal worstYrMdd = yrMdds.Min();
+    int cUnder5 = yrMdds.Count(d => d >= -0.05m);
+    int c5to15 = yrMdds.Count(d => d < -0.05m && d >= -0.15m);
+    int c15to25 = yrMdds.Count(d => d < -0.15m && d >= -0.25m);
+    int cOver25 = yrMdds.Count(d => d < -0.25m);
+    Console.WriteLine($"  {title,-40} | 全期MDD={res.Summary.MaxDrawdown,7:P2} ({res.Summary.MaxDrawdownDurationMonths,3}m) | 平均年MDD={avgYrMdd,7:P2} | 最痛單年MDD={worstYrMdd,7:P2} | 年MDD分佈[<=5%: {cUnder5,2}年, 5~15%: {c5to15,2}年, 15~25%: {c15to25,2}年, >25%: {cOver25,2}年]");
+}
+
+Console.WriteLine("\n=== 【主測試二：關鍵防禦策略 Top-5 歷史獨立深跌波段檢驗（Peak -> Trough -> Recovery）】 ===");
+foreach (var (title, res) in new[] { ("雙因子 M3 抄底版", highlight), ("零模型 5% 黃金 G06", goldRes), ("雙因子 10% 黃金 G05", g05Res), ("基準 100% SPY", spyRes) })
+{
+    Console.WriteLine($"  [{title}]");
+    foreach (var ep in res.TopDrawdownEpisodes)
+    {
+        string recTxt = ep.RecoveryPeriod?.ToString() ?? "尚未完全創高";
+        Console.WriteLine($"    #{ep.Rank}: MDD={ep.Depth,7:P2} | {ep.PeakPeriod} -> {ep.TroughPeriod} -> 復甦:{recTxt,-12} (套牢 {ep.DurationMonths,3} 個月)");
+    }
+}
+
+int[] crisisYears = [2001, 2002, 2008, 2009, 2011, 2018, 2020, 2022, 2026];
+Console.WriteLine("\n=== 【主測試三：九大關鍵波動年度「策略年度內 MDD」橫向大對比】 ===");
+Console.WriteLine($"{"策略名稱",-38} | " + string.Join(" | ", crisisYears.Select(y => $"{y,7}")));
+Console.WriteLine(new string('-', 130));
+foreach (var (title, res) in new[] { ("100% SPY (對照基準)", spyRes), ("M1_SPY_SPLV_20SHY_Dip20", m1Res), ("M3_SPMO_SPLV_20SHY_Dip20", highlight), ("G04_35SPMO_20SPLV_5GLD_40債", g04Res), ("G05_25SPMO_25SPLV_10GLD_40債", g05Res), ("G06_零模型5%金_55債_DipAll", goldRes), ("G01_永久組合25x4_NoDip", permRes) })
+{
+    Console.WriteLine($"{title,-38} | " + string.Join(" | ", crisisYears.Select(y => $"{res.AnnualMaxDrawdowns[y],7:P2}")));
+}
+
 Console.WriteLine("\n=== 2000–2026 逐年「年度報酬 / 年度內最大跌幅 (Intra-Year MDD)」核心對照 ===");
 Console.WriteLine($"{"年度",4} | {"100% SPY 報酬",13} | {"100% SPY 年MDD",14} | {"雙因子M3 報酬",13} | {"雙因子M3 年MDD",14} | {"零模型5%金 報酬",14} | {"零模型5%金 年MDD",15}");
 Console.WriteLine("------------------------------------------------------------------------------------------------------------");
 for (int yr = 2000; yr <= 2026; yr++)
 {
     Console.WriteLine($"{yr,4} | {spyRes.AnnualReturns[yr],13:P2} | {spyRes.AnnualMaxDrawdowns[yr],14:P2} | {highlight.AnnualReturns[yr],13:P2} | {highlight.AnnualMaxDrawdowns[yr],14:P2} | {goldRes.AnnualReturns[yr],14:P2} | {goldRes.AnnualMaxDrawdowns[yr],15:P2}");
+}
+
+// 主測試四：策略 MDD 不變量自動化稽核斷言
+Console.WriteLine("\n=== 【主測試四：策略 MDD 自動化稽核測試 (Assertions)】 ===");
+int auditErrors = 0;
+void AssertCond(bool ok, string desc)
+{
+    if (ok)
+        Console.WriteLine($"  [PASS] {desc}");
+    else
+    {
+        Console.WriteLine($"  [FAIL] {desc}");
+        auditErrors++;
+    }
+}
+
+AssertCond(results.All(r => r.AnnualMaxDrawdowns.Count == 27), "52 組策略皆完整包含 2000–2026 共 27 個年度之年內 MDD");
+AssertCond(results.All(r => r.AnnualMaxDrawdowns.Values.All(m => m <= 0m && m >= r.Summary.MaxDrawdown - 0.0001m)),
+    "所有策略各年度內 MDD 皆 <= 0% 且不深於全期間最大跌幅（數學自洽檢核）");
+AssertCond(results.All(r => r.TopDrawdownEpisodes.Count > 0 && r.TopDrawdownEpisodes[0].Depth == r.Summary.MaxDrawdown),
+    "所有策略 Top-1 深跌波段之深度精確等於全期間 MaxDrawdown");
+AssertCond(goldRes.Summary.MaxDrawdown > spyRes.Summary.MaxDrawdown + 0.25m,
+    $"零模型 5% 黃金策略全期 MDD ({goldRes.Summary.MaxDrawdown:P2}) 較 100% SPY ({spyRes.Summary.MaxDrawdown:P2}) 縮減逾 25 個百分點");
+AssertCond(g05Res.AnnualMaxDrawdowns[2008] > spyRes.AnnualMaxDrawdowns[2008] + 0.18m && g05Res.AnnualMaxDrawdowns[2022] > spyRes.AnnualMaxDrawdowns[2022] + 0.05m,
+    $"10% 黃金雙因子於 2008 ({g05Res.AnnualMaxDrawdowns[2008]:P2}) 與 2022 ({g05Res.AnnualMaxDrawdowns[2022]:P2}) 雙危機年內 MDD 皆顯著優於 SPY");
+AssertCond(permRes.Summary.MaxDrawdown >= -0.15m,
+    $"永久組合改良 G01 全期間 MDD ({permRes.Summary.MaxDrawdown:P2}) 嚴格控制於 -15% 以內");
+
+if (auditErrors > 0)
+{
+    Console.Error.WriteLine($"[ERROR] 共有 {auditErrors} 項策略 MDD 稽核測試未通過！");
+    Environment.Exit(1);
 }

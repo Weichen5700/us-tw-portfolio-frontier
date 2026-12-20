@@ -703,6 +703,7 @@
     renderRouteCards();
     renderBenchmarkBanner();
     renderKpisAndDiagnosis();
+    renderCfMddAudit();
     renderAnnualLedgerTable();
     drawCfEquityChart();
     drawCfDrawdownChart();
@@ -814,6 +815,96 @@
     document.getElementById("cf-diagnosis-box").innerHTML = `
       <div>
         💡 <strong>股災定期定額與危機質押解析：</strong>在過去 27 年間，共有 <strong>${curSim.crashRedirectMonths} 個扣款期（累計將 ${fmtWan(curSim.crashRedirectTotalUsd)} 新投入資金）</strong>在股災低檔 100% 集中打入成長位置 <strong>【${growthLabel}】</strong>，搭配深跌轉債與危機質押機制，較死板按固定比例扣款<strong>額外多賺了 ${bonusVsStatic >= 0 ? "+" : ""}${fmtWan(bonusVsStatic)}美元</strong>${maintTip}
+      </div>
+    `;
+  }
+
+  function renderCfMddAudit() {
+    const el = document.getElementById("cf-mdd-audit-container");
+    if (!el) return;
+    const yrs = Object.keys(curSim.annualLedger).map(Number).sort((a, b) => a - b);
+    const curMdds = yrs.map(y => curSim.annualLedger[y].intraYearMdd || 0);
+    const statMdds = yrs.map(y => staticDcaSim.annualLedger[y].intraYearMdd || 0);
+    const spyMdds = yrs.map(y => bmSpySim.annualLedger[y].intraYearMdd || 0);
+
+    const summarize = (arr) => ({
+      avg: arr.reduce((a, b) => a + b, 0) / (arr.length || 1),
+      under5: arr.filter(d => d >= -0.05).length,
+      b5to15: arr.filter(d => d < -0.05 && d >= -0.15).length,
+      b15to25: arr.filter(d => d < -0.15 && d >= -0.25).length,
+      over25: arr.filter(d => d < -0.25).length
+    });
+    const cd = summarize(curMdds), sd = summarize(statMdds), bd = summarize(spyMdds);
+
+    // 提取現金流前 3 大獨立水下波段
+    const rawEps = [];
+    let pkEq = state.initCapWan * 10000;
+    let pkYm = "1999-12", inDd = false, wDepth = 0, trYm = pkYm;
+    for (let i = 0; i < curSim.monthlySeries.length; i++) {
+      const m = curSim.monthlySeries[i];
+      if (m.equity >= pkEq) {
+        if (inDd && wDepth < 0) {
+          const pkIdx = pkYm === "1999-12" ? -1 : DATA.periods.indexOf(pkYm);
+          rawEps.push({ peakYm: pkYm, troughYm: trYm, recoveryYm: m.ym, depth: wDepth, months: i - pkIdx });
+        }
+        pkEq = m.equity; pkYm = m.ym; inDd = false; wDepth = 0;
+      } else {
+        inDd = true;
+        const dd = pkEq > 0 ? (m.equity / pkEq) - 1 : 0;
+        if (dd < wDepth) { wDepth = dd; trYm = m.ym; }
+      }
+    }
+    if (inDd && wDepth < 0) {
+      const lastIdx = curSim.monthlySeries.length - 1;
+      const pkIdx = pkYm === "1999-12" ? -1 : DATA.periods.indexOf(pkYm);
+      rawEps.push({ peakYm: pkYm, troughYm: trYm, recoveryYm: null, depth: wDepth, months: lastIdx - pkIdx });
+    }
+    const topEps = rawEps.sort((a, b) => a.depth - b.depth).slice(0, 3);
+
+    const rows = [
+      { label: "超穩年 (≤ 5%)", c: cd.under5, sc: bd.under5, color: "var(--pos)" },
+      { label: "可控年 (5%～15%)", c: cd.b5to15, sc: bd.b5to15, color: "var(--accent)" },
+      { label: "警戒年 (15%～25%)", c: cd.b15to25, sc: bd.b15to25, color: "var(--gold)" },
+      { label: "重挫年 (> 25%)", c: cd.over25, sc: bd.over25, color: "var(--neg)" }
+    ];
+
+    el.innerHTML = `
+      <div class="mdd-audit-card">
+        <h4>🛡️ 現金流策略年度內 MDD 壓力分佈（2000–2026 共 27 年）</h4>
+        <p class="mdd-audit-sub">追蹤帳面總資產於每年內的最大回撤年數分佈，對比固定定期定額與全押 SPY。</p>
+        <div class="mdd-summary-pills">
+          <div class="mdd-pill-box"><span class="mdd-pill-label">目前策略均年 MDD</span><span class="mdd-pill-val text-gold">${(cd.avg * 100).toFixed(2)}%</span></div>
+          <div class="mdd-pill-box"><span class="mdd-pill-label">無轉向均年 MDD</span><span class="mdd-pill-val">${(sd.avg * 100).toFixed(2)}%</span></div>
+          <div class="mdd-pill-box"><span class="mdd-pill-label">全押 SPY 均年 MDD</span><span class="mdd-pill-val text-neg">${(bd.avg * 100).toFixed(2)}%</span></div>
+        </div>
+        <div class="mdd-dist-list">
+          ${rows.map(r => `
+            <div class="mdd-dist-row">
+              <span>${r.label}</span>
+              <div class="mdd-bar-track"><div class="mdd-bar-fill" style="width:${(r.c / yrs.length) * 100}%;background:${r.color}"></div></div>
+              <span style="text-align:end"><strong>${r.c} 年</strong> <small style="color:var(--text-secondary)">(SPY ${r.sc} 年)</small></span>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+
+      <div class="mdd-audit-card">
+        <h4>📉 現金流策略前 3 大獨立深跌波段明細</h4>
+        <p class="mdd-audit-sub">檢視累計滾存過程中經歷過最深的三次總資產水下回撤與復甦月數。</p>
+        <table class="mdd-ep-table">
+          <thead><tr><th scope="col">#</th><th scope="col">波段 MDD</th><th scope="col">高點 → 谷底</th><th scope="col">復甦創高</th><th scope="col">套牢</th></tr></thead>
+          <tbody>
+            ${topEps.map((ep, i) => `
+              <tr>
+                <th scope="row">#${i + 1}</th>
+                <td class="${ep.depth <= -0.25 ? "text-neg" : "text-gold"}"><strong>${(ep.depth * 100).toFixed(2)}%</strong></td>
+                <td>${ep.peakYm} → ${ep.troughYm}</td>
+                <td>${ep.recoveryYm || "尚未復甦"}</td>
+                <td><strong>${ep.months} 月</strong></td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
       </div>
     `;
   }

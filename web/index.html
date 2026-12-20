@@ -284,23 +284,42 @@
               </div>
             </div>
 
+            <!-- 圖表 3：逐年年度報酬 vs 年度內 MDD 雙向對比圖 -->
+            <div class="chart-card">
+              <div class="chart-header">
+                <div>
+                  <h3>📊 2000–2026 策略逐年「年度報酬」vs.「年度內最大跌幅（Intra-Year MDD）」對照圖</h3>
+                  <p class="chart-sub">上方柱為策略當年報酬率（橘點為 SPY 年報酬）；下方實心柱為策略當年內 MDD、淡紅背景柱為全押 SPY 當年內 MDD</p>
+                </div>
+              </div>
+              <div class="canvas-wrap">
+                <canvas id="annual-mdd-chart-canvas" width="920" height="310" aria-label="2000至2026策略年度報酬與年度內最大跌幅雙向圖"></canvas>
+                <div id="annual-mdd-tooltip" class="chart-tooltip" hidden></div>
+              </div>
+              <div class="chart-legend" id="annual-mdd-legend"></div>
+            </div>
+
+            <!-- 策略 MDD 深度體檢雙卡：27 年年度 MDD 壓力分佈 + 前 5 大獨立深跌波段 -->
+            <div class="mdd-audit-grid" id="strategy-mdd-audit-container" aria-live="polite"></div>
+
             <!-- 2000–2026 逐年年度報酬 vs 年度內 MDD 對照總覽表（首頁直接檢視） -->
             <div class="card-block">
               <div class="section-title-row">
                 <div>
-                  <h3>📅 2000–2026 逐年「年度報酬率」與「年度內最大跌幅（Intra-Year MDD）」總覽</h3>
-                  <p class="section-desc">完整呈現每一個單獨年度內曾經出現的最大跌幅（以該年年初／上年底收盤與當年內高點回落計算），直觀檢驗如 2009、2020、2022 等單年波動承受度。</p>
+                  <h3>📅 2000–2026 逐年「年度報酬率」與「策略年度內 MDD」三線對照（目前配置 vs. 無抄底 vs. 全押 SPY）</h3>
+                  <p class="section-desc">完整比較每個單獨年度內曾經出現的最大跌幅，直接檢驗逢大跌轉換／質押策略與靜態持有對比大盤的抗跌效果。</p>
                 </div>
               </div>
               <div tabindex="0" role="region" aria-labelledby="sim-annual-summary-caption" class="table-wrapper" style="max-block-size:380px">
                 <table>
-                  <caption id="sim-annual-summary-caption" class="sr-only">2000 至 2026 逐年年度報酬與年度內最大跌幅對照表</caption>
+                  <caption id="sim-annual-summary-caption" class="sr-only">2000 至 2026 逐年年度報酬與策略年度內最大跌幅對照表</caption>
                   <thead>
                     <tr>
                       <th scope="col">年度</th>
                       <th scope="col">★ 目前配置年報酬</th>
                       <th scope="col">100% SPY 年報酬</th>
                       <th scope="col">★ 目前配置當年內 MDD</th>
+                      <th scope="col">同比例無抄底當年 MDD</th>
                       <th scope="col">100% SPY 當年內 MDD</th>
                       <th scope="col">當年 MDD 少跌保護</th>
                     </tr>
@@ -390,7 +409,10 @@
                 <h3>📊 52 組單一基準、40/40/20 五大股票核心 × 債券 × 黃金避險全矩陣大對比（點擊欄位標題可排序）</h3>
                 <p class="section-desc">完整涵蓋純 SPY、SPYG、QQQ、台灣 0050、SPLV、SPMO、MTUM、黃金 GLD、SHY、IEF 及所有 40/40/20 與黃金防禦組合。</p>
               </div>
-              <div class="filter-row">
+              <div class="filter-row sort-quick-bar">
+                <button type="button" class="btn-xs" data-quick-sort="mdd">🛡️ 依策略 MDD 最淺排序</button>
+                <button type="button" class="btn-xs" data-quick-sort="calmar">⚖️ 依卡瑪比排序</button>
+                <button type="button" class="btn-xs" data-quick-sort="cagr">📈 依年化報酬排序</button>
                 <label for="matrix-category-filter">篩選類別：</label>
                 <select id="matrix-category-filter" class="select-input">
                   <option value="ALL">顯示全部 52 組策略</option>
@@ -446,6 +468,37 @@
                   </tr>
                 </thead>
                 <tbody id="matrix-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card-block">
+            <div class="section-title-row">
+              <div>
+                <h3>🎯 核心策略組合於「九大關鍵波動年度」年度內 MDD 橫向檢驗表（聚焦策略抗跌力）</h3>
+                <p class="section-desc">直接比較目前自訂策略、9 大推薦配方與純大盤 SPY 在 2001、2002、2008、2009、2011、2018、2020、2022、2026 各危機與震盪年度的單年 MDD 深度。</p>
+              </div>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="matrix-crisis-mdd-caption" class="table-wrapper">
+              <table>
+                <caption id="matrix-crisis-mdd-caption" class="sr-only">核心策略家族九大關鍵年份年度內最大跌幅橫向對照表</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">策略組合</th>
+                    <th scope="col">全期 MDD</th>
+                    <th scope="col">2001</th>
+                    <th scope="col">2002</th>
+                    <th scope="col">2008</th>
+                    <th scope="col">2009</th>
+                    <th scope="col">2011</th>
+                    <th scope="col">2018</th>
+                    <th scope="col">2020</th>
+                    <th scope="col">2022</th>
+                    <th scope="col">2026</th>
+                    <th scope="col">27年均年MDD</th>
+                  </tr>
+                </thead>
+                <tbody id="matrix-crisis-mdd-tbody"></tbody>
               </table>
             </div>
           </div>
