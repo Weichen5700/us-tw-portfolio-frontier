@@ -79,3 +79,14 @@ foreach (var snap in highlight.MonthlySeries.Where(x => !string.IsNullOrEmpty(x.
 {
     Console.WriteLine($"  {snap.Period}: 淨值={snap.EndEquity:F2}, 當月報酬={snap.MonthlyReturn:P2}, 回撤={snap.Drawdown:P2}, QQQ權重={snap.QqqWeightAtEnd:P1} | {snap.EventNote}");
 }
+
+// 印出 2000–2026 逐年「年度報酬率 / 年度內最大跌幅 (Intra-Year MDD)」對照總表
+var spyRes = results.First(r => r.Summary.StrategyId == "B01_SPY");
+var goldRes = results.First(r => r.Summary.StrategyId == "G06_15SPY_25_0050_5GLD_25SHY_30IEF_DipAll");
+Console.WriteLine("\n=== 2000–2026 逐年「年度報酬 / 年度內最大跌幅 (Intra-Year MDD)」核心對照 ===");
+Console.WriteLine($"{"年度",4} | {"100% SPY 報酬",13} | {"100% SPY 年MDD",14} | {"雙因子M3 報酬",13} | {"雙因子M3 年MDD",14} | {"零模型5%金 報酬",14} | {"零模型5%金 年MDD",15}");
+Console.WriteLine("------------------------------------------------------------------------------------------------------------");
+for (int yr = 2000; yr <= 2026; yr++)
+{
+    Console.WriteLine($"{yr,4} | {spyRes.AnnualReturns[yr],13:P2} | {spyRes.AnnualMaxDrawdowns[yr],14:P2} | {highlight.AnnualReturns[yr],13:P2} | {highlight.AnnualMaxDrawdowns[yr],14:P2} | {goldRes.AnnualReturns[yr],14:P2} | {goldRes.AnnualMaxDrawdowns[yr],15:P2}");
+}

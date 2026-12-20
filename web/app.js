@@ -430,13 +430,38 @@
     const peakStartIdx = mddPeakIdx < 0 ? 0 : mddPeakIdx;
     const mddMonths = (mddRecoveryIdx >= 0 ? mddRecoveryIdx : (n - 1)) - peakStartIdx;
 
-    // 計算逐年報酬率
+    // 計算逐年報酬率與各年度內最大跌幅 (Intra-Year MDD)
     const annualReturns = {};
+    const annualMdds = {};
+    let prevYrEndEquity = initialCapital;
+    let curYrTrack = null;
+    let yrPeakEq = initialCapital;
+    let yrMddMin = 0;
+
     for (let i = 0; i < n; i++) {
       const yr = parseInt(DATA.periods[i].slice(0, 4), 10);
+      if (yr !== curYrTrack) {
+        if (curYrTrack !== null) {
+          annualMdds[curYrTrack] = yrMddMin;
+          prevYrEndEquity = monthlySeries[i - 1].equity;
+        }
+        curYrTrack = yr;
+        yrPeakEq = prevYrEndEquity;
+        yrMddMin = 0;
+      }
+
       if (!(yr in annualReturns)) annualReturns[yr] = 1.0;
       annualReturns[yr] *= (1 + monthlySeries[i].monthRet);
+
+      const eq = monthlySeries[i].equity;
+      if (eq > yrPeakEq) yrPeakEq = eq;
+      const yrDd = yrPeakEq > 0 ? (eq / yrPeakEq) - 1.0 : 0;
+      if (yrDd < yrMddMin) yrMddMin = yrDd;
     }
+    if (curYrTrack !== null) {
+      annualMdds[curYrTrack] = yrMddMin;
+    }
+
     let bestYr = 2000, bestYrRet = -999, worstYr = 2000, worstYrRet = 999;
     for (const yrStr of Object.keys(annualReturns)) {
       const yr = parseInt(yrStr, 10);
@@ -500,6 +525,7 @@
       minMaintRatio: minMaintRatio < 1e8 ? minMaintRatio : null,
       monthlySeries,
       annualReturns,
+      annualMdds,
       triggerEvents
     };
   }
@@ -856,6 +882,7 @@
     renderBenchmarkCompareBanner();
     renderKpiCards();
     renderSweetSpotDiagnosis();
+    renderSimAnnualSummaryTable();
     renderTriggerLogTable();
     renderAnnualComparisonTable();
     renderMonthlyDataTable();
@@ -1618,17 +1645,60 @@
     });
   }
 
+  function renderSimAnnualSummaryTable() {
+    const tbody = document.getElementById("sim-annual-summary-tbody");
+    if (!tbody) return;
+    const years = Object.keys(currentSimResult.annualReturns).map(Number).sort((a, b) => a - b);
+    tbody.innerHTML = years.map(yr => {
+      const simR = currentSimResult.annualReturns[yr];
+      const spyR = benchmarkSpyResult.annualReturns[yr];
+      const simM = currentSimResult.annualMdds[yr];
+      const spyM = benchmarkSpyResult.annualMdds[yr];
+      const savedMdd = (Math.abs(spyM) - Math.abs(simM)) * 100;
+      return `
+        <tr>
+          <th scope="row">${yr}</th>
+          <td class="${simR >= 0 ? "text-pos" : "text-neg"}" style="font-weight:700">${fmtPct(simR)}</td>
+          <td class="${spyR >= 0 ? "text-pos" : "text-neg"}">${fmtPct(spyR)}</td>
+          <td class="text-gold" style="font-weight:700">${fmtPct(simM, 2, false)}</td>
+          <td class="${spyM <= -0.15 ? "text-neg" : ""}">${fmtPct(spyM, 2, false)}</td>
+          <td class="${savedMdd >= 0 ? "text-pos" : "text-neg"}"><strong>${savedMdd >= 0 ? "+" : ""}${savedMdd.toFixed(2)}%</strong></td>
+        </tr>
+      `;
+    }).join("");
+  }
+
   function renderAnnualComparisonTable() {
     const tbody = document.getElementById("annual-data-tbody");
+    const mddTbody = document.getElementById("annual-mdd-tbody");
     const cols = ["SPY", "SPYG", "QQQ", "0050_TWD", "SPLV", "MOM_SPMO", "MOM_MTUM", "GLD", "SHY", "IEF"];
     const byYear = {};
+    const mddByYear = {};
+    const cumByAsset = {};
+    const yrPeakByAsset = {};
+    for (const c of cols) cumByAsset[c] = 1.0;
+
+    let curYr = null;
     for (let i = 0; i < DATA.periods.length; i++) {
       const yr = parseInt(DATA.periods[i].slice(0, 4), 10);
-      if (!(yr in byYear)) {
+      if (yr !== curYr) {
+        curYr = yr;
         byYear[yr] = {};
-        for (const c of cols) byYear[yr][c] = 1.0;
+        mddByYear[yr] = {};
+        for (const c of cols) {
+          byYear[yr][c] = 1.0;
+          yrPeakByAsset[c] = cumByAsset[c];
+          mddByYear[yr][c] = 0.0;
+        }
       }
-      for (const c of cols) byYear[yr][c] *= (1 + DATA.returns[c][i]);
+      for (const c of cols) {
+        const r = DATA.returns[c][i];
+        byYear[yr][c] *= (1 + r);
+        cumByAsset[c] *= (1 + r);
+        if (cumByAsset[c] > yrPeakByAsset[c]) yrPeakByAsset[c] = cumByAsset[c];
+        const dd = yrPeakByAsset[c] > 0 ? (cumByAsset[c] / yrPeakByAsset[c]) - 1.0 : 0.0;
+        if (dd < mddByYear[yr][c]) mddByYear[yr][c] = dd;
+      }
     }
 
     const years = Object.keys(byYear).map(Number).sort((a, b) => a - b);
@@ -1640,15 +1710,41 @@
       const simR = currentSimResult.annualReturns[yr];
       const spyR = byYear[yr].SPY - 1.0;
       const diffSpyR = simR - spyR;
+      const simM = currentSimResult.annualMdds[yr];
+      const spyM = mddByYear[yr].SPY;
+      const savedM = (Math.abs(spyM) - Math.abs(simM)) * 100;
       return `
         <tr>
           <th scope="row">${yr}</th>
           ${cells}
           <td class="${simR >= 0 ? "text-pos" : "text-neg"}" style="font-weight:700">${fmtPct(simR)}</td>
           <td class="${diffSpyR >= 0 ? "text-pos" : "text-neg"}" style="font-weight:700">${fmtPct(diffSpyR)}</td>
+          <td class="text-gold" style="font-weight:700">${fmtPct(simM, 2, false)}</td>
+          <td class="${spyM <= -0.15 ? "text-neg" : ""}">${fmtPct(spyM, 2, false)}</td>
+          <td class="${savedM >= 0 ? "text-pos" : "text-neg"}"><strong>${savedM >= 0 ? "+" : ""}${savedM.toFixed(2)}%</strong></td>
         </tr>
       `;
     }).join("");
+
+    if (mddTbody) {
+      mddTbody.innerHTML = years.map(yr => {
+        const cells = cols.map(c => {
+          const m = mddByYear[yr][c];
+          return `<td class="${m <= -0.20 ? "text-neg" : (m <= -0.10 ? "text-gold" : "")}">${fmtPct(m, 2, false)}</td>`;
+        }).join("");
+        const simM = currentSimResult.annualMdds[yr];
+        const spyM = mddByYear[yr].SPY;
+        const savedM = (Math.abs(spyM) - Math.abs(simM)) * 100;
+        return `
+          <tr>
+            <th scope="row">${yr}</th>
+            ${cells}
+            <td class="text-gold" style="font-weight:700">${fmtPct(simM, 2, false)}</td>
+            <td class="${savedM >= 0 ? "text-pos" : "text-neg"}" style="font-weight:700">${savedM >= 0 ? "+" : ""}${savedM.toFixed(2)}%</td>
+          </tr>
+        `;
+      }).join("");
+    }
   }
 
   function initMonthlyFilter() {

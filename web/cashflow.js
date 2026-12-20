@@ -287,10 +287,24 @@
     let crashRedirectMonths = 0;
     let crashRedirectTotalUsd = 0;
 
+    let prevYrEndEquity = initCap;
+    let curYrTrack = null;
+    let yrPeakEq = initCap;
+    let yrMddMin = 0;
+
     for (let i = 0; i < n; i++) {
       const ym = DATA.periods[i];
       const yr = parseInt(ym.slice(0, 4), 10);
       const mNum = parseInt(ym.slice(5, 7), 10);
+
+      if (yr !== curYrTrack) {
+        if (curYrTrack !== null) {
+          prevYrEndEquity = monthlySeries[i - 1].equity;
+        }
+        curYrTrack = yr;
+        yrPeakEq = prevYrEndEquity;
+        yrMddMin = 0;
+      }
 
       if (!(yr in annualLedger)) {
         annualLedger[yr] = {
@@ -299,7 +313,8 @@
           crashRedirectUsd: 0,
           normalDcaUsd: 0,
           endEquity: 0,
-          cumInvested: 0
+          cumInvested: 0,
+          intraYearMdd: 0
         };
       }
 
@@ -443,6 +458,10 @@
 
       annualLedger[yr].endEquity = endEquity;
       annualLedger[yr].cumInvested = totalInvested;
+      if (endEquity > yrPeakEq) yrPeakEq = endEquity;
+      const yrDd = yrPeakEq > 0 ? (endEquity / yrPeakEq) - 1 : 0;
+      if (yrDd < yrMddMin) yrMddMin = yrDd;
+      annualLedger[yr].intraYearMdd = yrMddMin;
 
       monthlySeries[i] = {
         ym,
@@ -811,6 +830,9 @@
       const profit = row.endEquity - row.cumInvested;
       const cumRetPct = row.cumInvested > 0 ? (profit / row.cumInvested) * 100 : 0;
       const diffSpyYrWan = Math.round((row.endEquity - spyRow.endEquity) / 10000);
+      const yrMddPct = (row.intraYearMdd || 0) * 100;
+      const spyYrMddPct = (spyRow.intraYearMdd || 0) * 100;
+      const savedYrMdd = Math.abs(spyYrMddPct) - Math.abs(yrMddPct);
 
       let modeBadge = "";
       if (yr === 2000 && row.crashRedirectUsd === 0 && row.normalDcaUsd === 0) {
@@ -832,6 +854,8 @@
           <td class="text-pos"><strong>${fmtWan(row.endEquity)}</strong></td>
           <td class="${profit >= 0 ? "text-pos" : "text-neg"}">${profit >= 0 ? "+" : ""}${fmtWan(profit)}</td>
           <td class="${cumRetPct >= 0 ? "text-pos" : "text-neg"}"><strong>${cumRetPct >= 0 ? "+" : ""}${cumRetPct.toFixed(1)}%</strong></td>
+          <td class="text-gold"><strong>${yrMddPct.toFixed(2)}%</strong> <small class="${savedYrMdd >= 0 ? "text-pos" : "text-neg"}">(${savedYrMdd >= 0 ? `少跌${savedYrMdd.toFixed(1)}%` : `多跌${Math.abs(savedYrMdd).toFixed(1)}%`})</small></td>
+          <td class="${spyYrMddPct <= -15 ? "text-neg" : ""}">${spyYrMddPct.toFixed(2)}%</td>
           <td>${fmtWan(spyRow.endEquity)} <small class="${diffSpyYrWan >= 0 ? "text-pos" : "text-neg"}">(${diffSpyYrWan >= 0 ? "+" : ""}${diffSpyYrWan.toLocaleString()}萬)</small></td>
           <td>${fmtWan(staticRow.endEquity)}</td>
         </tr>

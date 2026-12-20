@@ -284,6 +284,32 @@
               </div>
             </div>
 
+            <!-- 2000–2026 逐年年度報酬 vs 年度內 MDD 對照總覽表（首頁直接檢視） -->
+            <div class="card-block">
+              <div class="section-title-row">
+                <div>
+                  <h3>📅 2000–2026 逐年「年度報酬率」與「年度內最大跌幅（Intra-Year MDD）」總覽</h3>
+                  <p class="section-desc">完整呈現每一個單獨年度內曾經出現的最大跌幅（以該年年初／上年底收盤與當年內高點回落計算），直觀檢驗如 2009、2020、2022 等單年波動承受度。</p>
+                </div>
+              </div>
+              <div tabindex="0" role="region" aria-labelledby="sim-annual-summary-caption" class="table-wrapper" style="max-block-size:380px">
+                <table>
+                  <caption id="sim-annual-summary-caption" class="sr-only">2000 至 2026 逐年年度報酬與年度內最大跌幅對照表</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">年度</th>
+                      <th scope="col">★ 目前配置年報酬</th>
+                      <th scope="col">100% SPY 年報酬</th>
+                      <th scope="col">★ 目前配置當年內 MDD</th>
+                      <th scope="col">100% SPY 當年內 MDD</th>
+                      <th scope="col">當年 MDD 少跌保護</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sim-annual-summary-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+
             <!-- 低調折疊：逢低轉換背景明細（預設收合，不搶主視覺） -->
             <details class="subtle-details">
               <summary>📋 進階檢視：背景逢低分批加碼與回到前高平衡明細紀錄（點擊展開）</summary>
@@ -454,6 +480,9 @@
                     <th scope="col">中債 IEF</th>
                     <th scope="col">★ 目前自訂配置</th>
                     <th scope="col">對標全押 SPY (漲跌差)</th>
+                    <th scope="col">★ 自訂當年 MDD</th>
+                    <th scope="col">全押 SPY 當年 MDD</th>
+                    <th scope="col">當年 MDD 少跌</th>
                   </tr>
                 </thead>
                 <tbody id="annual-data-tbody"></tbody>
@@ -464,7 +493,39 @@
           <div class="card-block">
             <div class="section-title-row">
               <div>
-                <h3>🗓️ 二、2000-01 至 2026-12 逐月實際含息報酬率與 SPY 距前高跌幅明細（共 324 個月）</h3>
+                <h3>🛡️ 二、2000–2026 各標的與「您目前自訂配置」逐年年度內最大跌幅（Intra-Year MDD）總表（27 個年度）</h3>
+                <p class="section-desc">以各年度上年底淨值（2000 首年為初始本金）為起算基準，追蹤該年度 1～12 月底累積淨值從年內最高峰回落之最大跌幅，完整比對每檔 ETF 與目前自訂配置在各年度的風險深度。</p>
+              </div>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="annual-mdd-caption" class="table-wrapper">
+              <table>
+                <caption id="annual-mdd-caption" class="sr-only">2000 至 2026 各標的與自訂策略逐年年度內最大跌幅表</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">年度</th>
+                    <th scope="col">SPY</th>
+                    <th scope="col">SPYG</th>
+                    <th scope="col">QQQ</th>
+                    <th scope="col">台灣0050 (TWD)</th>
+                    <th scope="col">SPLV (低波)</th>
+                    <th scope="col">動能 (SPMO)</th>
+                    <th scope="col">動能 (MTUM)</th>
+                    <th scope="col">黃金 GLD</th>
+                    <th scope="col">短債 SHY</th>
+                    <th scope="col">中債 IEF</th>
+                    <th scope="col">★ 自訂當年 MDD</th>
+                    <th scope="col">較 SPY 當年少跌</th>
+                  </tr>
+                </thead>
+                <tbody id="annual-mdd-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card-block">
+            <div class="section-title-row">
+              <div>
+                <h3>🗓️ 三、2000-01 至 2026-12 逐月實際含息報酬率與 SPY 距前高跌幅明細（共 324 個月）</h3>
                 <p class="section-desc">完整呈現每一個月的真實數值與 SPY 前高跨年跌幅軌跡。</p>
               </div>
               <div class="filter-row">

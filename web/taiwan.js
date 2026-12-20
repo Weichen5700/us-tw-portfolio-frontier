@@ -217,12 +217,26 @@
     const contribs = new Array(len).fill(0);
     const series = new Array(len);
     const annualRets = {};
+    const annualMdds = {};
+    let prevYrEq = initCap;
+    let curYrTrack = null;
+    let yrPeakEq = initCap;
+    let yrMddMin = 0;
 
     for (let k = 0; k < len; k++) {
       const i = startIdx + k;
       const ym = periods[i];
       const yr = parseInt(ym.slice(0, 4), 10);
       const mo = parseInt(ym.slice(5, 7), 10);
+      if (yr !== curYrTrack) {
+        if (curYrTrack !== null) {
+          annualMdds[curYrTrack] = yrMddMin;
+          prevYrEq = series[k - 1].eq;
+        }
+        curYrTrack = yr;
+        yrPeakEq = prevYrEq;
+        yrMddMin = 0;
+      }
       const refPx = TW_DATA.tw0050Tracker.close[i];
       if (refPx > localRefPeak) localRefPeak = refPx;
       const refDd = (refPx / localRefPeak) - 1;
@@ -315,7 +329,11 @@
       }
 
       series[k] = { ym, eq, dd, mRet, totalIn };
+      if (eq > yrPeakEq) yrPeakEq = eq;
+      const yrDd = yrPeakEq > 0 ? (eq / yrPeakEq) - 1 : 0;
+      if (yrDd < yrMddMin) yrMddMin = yrDd;
     }
+    if (curYrTrack !== null) annualMdds[curYrTrack] = yrMddMin;
 
     for (const yr of Object.keys(annualRets)) annualRets[yr] -= 1;
     const finalEq = series[len - 1].eq;
@@ -326,7 +344,7 @@
     return {
       len, yrs, totalIn, finalEq, multiple: finalEq / totalIn, rate, mdd,
       minMaintRatio: minMaintRatio < 1e8 ? minMaintRatio : null,
-      series, annualRets
+      series, annualRets, annualMdds
     };
   }
 
@@ -681,10 +699,14 @@
   function renderAnnualTable(startIdx) {
     const yrs = Object.keys(resTw.annualRets).map(Number).sort((a, b) => a - b);
     const bench = {};
+    const benchMdd = {};
     for (const k of ["TW_0050", "TW_0052", "TW_00713", "TW_00733", "TW_00635U", "TW_00719B"]) {
-      bench[k] = runTrackSim(startIdx, { [k]: 1 }, "lump", 0, 30, false).annualRets;
+      const simB = runTrackSim(startIdx, { [k]: 1 }, state.investMode, 0, 30, false);
+      bench[k] = simB.annualRets;
+      benchMdd[k] = simB.annualMdds;
     }
     const fmt = v => v === undefined ? "<td>—</td>" : `<td class="${v >= 0 ? "text-pos" : "text-neg"}">${v >= 0 ? "+" : ""}${(v * 100).toFixed(2)}%</td>`;
+    const fmtMdd = v => v === undefined ? "<td>—</td>" : `<td class="${v <= -0.20 ? "text-neg" : (v <= -0.10 ? "text-gold" : "")}">${(v * 100).toFixed(2)}%</td>`;
 
     document.getElementById("tw-annual-tbody").innerHTML = yrs.map(y => {
       const twRet = resTw.annualRets[y];
@@ -693,6 +715,8 @@
       const diffCell = diffSpy === null
         ? "<td>—</td>"
         : `<td class="${diffSpy >= 0 ? "text-pos" : "text-neg"}">${diffSpy >= 0 ? "+" : ""}${diffSpy.toFixed(2)}%</td>`;
+      const twM = resTw.annualMdds[y];
+      const m50 = benchMdd.TW_0050[y];
       return `
       <tr>
         <th scope="row">${y}</th>
@@ -706,9 +730,35 @@
         ${fmt(resUsParallel.annualRets[y])}
         ${fmt(spyRet)}
         ${diffCell}
+        <td class="text-gold" style="font-weight:700">${twM !== undefined ? `${(twM * 100).toFixed(2)}%` : "—"}</td>
+        ${fmtMdd(m50)}
       </tr>
     `;
     }).join("");
+
+    const mddTbody = document.getElementById("tw-annual-mdd-tbody");
+    if (mddTbody) {
+      mddTbody.innerHTML = yrs.map(y => {
+        const twM = resTw.annualMdds[y];
+        const spyM = resSpy.annualMdds[y];
+        const savedSpy = (typeof twM === "number" && typeof spyM === "number") ? (Math.abs(spyM) - Math.abs(twM)) * 100 : null;
+        return `
+        <tr>
+          <th scope="row">${y}</th>
+          <td class="text-gold" style="font-weight:700">${twM !== undefined ? `${(twM * 100).toFixed(2)}%` : "—"}</td>
+          ${fmtMdd(benchMdd.TW_0050[y])}
+          ${fmtMdd(benchMdd.TW_0052[y])}
+          ${fmtMdd(benchMdd.TW_00713[y])}
+          ${fmtMdd(benchMdd.TW_00733[y])}
+          ${fmtMdd(benchMdd.TW_00635U[y])}
+          ${fmtMdd(benchMdd.TW_00719B[y])}
+          ${fmtMdd(resUsParallel.annualMdds[y])}
+          ${fmtMdd(spyM)}
+          <td class="${savedSpy !== null && savedSpy >= 0 ? "text-pos" : "text-neg"}" style="font-weight:700">${savedSpy === null ? "—" : `${savedSpy >= 0 ? "+" : ""}${savedSpy.toFixed(2)}%`}</td>
+        </tr>
+      `;
+      }).join("");
+    }
   }
 
   function isDarkSchemeActive() {

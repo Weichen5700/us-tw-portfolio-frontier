@@ -290,6 +290,42 @@ public static class MatrixRunnerAndExporter
         }
         File.WriteAllText(Path.Combine(outDir, "annual_asset_returns_2000_2026.csv"), sbAnnualAssets.ToString(), utf8Bom);
 
+        // 2B. 計算並匯出 2000 ~ 2026 共 27 個年度之所有標的年度內最大跌幅 (Intra-Year MDD) CSV
+        var assetAnnualMdds = new Dictionary<string, Dictionary<int, decimal>>();
+        foreach (string a in assetOrder)
+        {
+            var mddByYr = new Dictionary<int, decimal>();
+            decimal cumEq = 1m;
+            foreach (var yrGrp in universe.Periods.GroupBy(p => p.Year).OrderBy(g => g.Key))
+            {
+                decimal yrPeak = cumEq;
+                decimal yrMdd = 0m;
+                foreach (var ym in yrGrp)
+                {
+                    cumEq *= (1m + universe.GetReturn(a, ym));
+                    if (cumEq > yrPeak) yrPeak = cumEq;
+                    decimal dd = yrPeak > 0m ? (cumEq / yrPeak) - 1m : 0m;
+                    if (dd < yrMdd) yrMdd = dd;
+                }
+                mddByYr[yrGrp.Key] = yrMdd;
+            }
+            assetAnnualMdds[a] = mddByYr;
+        }
+
+        var sbAnnualAssetMdd = new StringBuilder();
+        sbAnnualAssetMdd.Append("Year");
+        foreach (string a in assetOrder)
+            sbAnnualAssetMdd.Append($",{a}_IntraYear_MDD_Pct");
+        sbAnnualAssetMdd.AppendLine();
+        foreach (var yrGrp in universe.Periods.GroupBy(p => p.Year).OrderBy(g => g.Key))
+        {
+            sbAnnualAssetMdd.Append(yrGrp.Key.ToString(CultureInfo.InvariantCulture));
+            foreach (string a in assetOrder)
+                sbAnnualAssetMdd.Append(string.Create(CultureInfo.InvariantCulture, $",{assetAnnualMdds[a][yrGrp.Key] * 100m:F2}"));
+            sbAnnualAssetMdd.AppendLine();
+        }
+        File.WriteAllText(Path.Combine(outDir, "annual_asset_mdd_2000_2026.csv"), sbAnnualAssetMdd.ToString(), utf8Bom);
+
         // 3. 匯出全矩陣策略績效大對比 CSV
         var sbMatrix = new StringBuilder();
         sbMatrix.AppendLine("StrategyId,Category,StrategyName,InitialCapital,FinalCapital,TotalMultiple,CAGR_Pct,MaxDrawdown_Pct,MDD_Peak,MDD_Trough,MDD_Recovery,MDD_Duration_Months,AnnualVolatility_Pct,SharpeRatio,CalmarRatio,BestYear,BestYear_Pct,WorstYear,WorstYear_Pct,DipTriggerCount,TriggerEvents");
@@ -322,6 +358,25 @@ public static class MatrixRunnerAndExporter
             sbStratAnnual.AppendLine();
         }
         File.WriteAllText(Path.Combine(outDir, "strategy_annual_returns_2000_2026.csv"), sbStratAnnual.ToString(), utf8Bom);
+
+        // 4B. 匯出所有策略逐年年度內最大跌幅 (Intra-Year MDD) 對比 CSV
+        var sbStratAnnualMdd = new StringBuilder();
+        sbStratAnnualMdd.Append("Year");
+        foreach (var r in results)
+            sbStratAnnualMdd.Append($",{r.Summary.StrategyId}");
+        sbStratAnnualMdd.AppendLine();
+
+        for (int yr = 2000; yr <= 2026; yr++)
+        {
+            sbStratAnnualMdd.Append(yr.ToString(CultureInfo.InvariantCulture));
+            foreach (var r in results)
+            {
+                decimal mddPct = r.AnnualMaxDrawdowns[yr] * 100m;
+                sbStratAnnualMdd.Append(string.Create(CultureInfo.InvariantCulture, $",{mddPct:F2}"));
+            }
+            sbStratAnnualMdd.AppendLine();
+        }
+        File.WriteAllText(Path.Combine(outDir, "strategy_annual_mdd_2000_2026.csv"), sbStratAnnualMdd.ToString(), utf8Bom);
 
         // 5. 匯出重點策略逐月資產淨值與回撤曲線 CSV（含抄底事件紀錄）
         var sbEquity = new StringBuilder();
@@ -369,7 +424,25 @@ public static class MatrixRunnerAndExporter
         }
 
         sbMd.AppendLine();
-        sbMd.AppendLine("## 二、各標的逐月實際含息報酬率與 SPY 距前高跌幅總表（324 個月完整明細，單位：%）");
+        sbMd.AppendLine("## 二、各標的逐年年度內最大跌幅（Intra-Year MDD）總表（2000–2026，單位：%）");
+        sbMd.AppendLine();
+        sbMd.AppendLine("> 定義：以該年度年初（上年底收盤）淨值為起算基準，追蹤該年度 1～12 月底累積淨值從年內高點回落之最大跌幅（月收盤口徑）。");
+        sbMd.AppendLine();
+        sbMd.AppendLine("| 年度 | SPY | SPYG | QQQ | 台灣0050 (TWD) | SPLV (低波) | 動能 (SPMO體系) | 動能 (MTUM體系) | 黃金 GLD | 短債 SHY | 中長債 IEF |");
+        sbMd.AppendLine("| :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
+        foreach (var yrGrp in universe.Periods.GroupBy(p => p.Year).OrderBy(g => g.Key))
+        {
+            sbMd.Append($"| **{yrGrp.Key}** |");
+            foreach (string a in mdCols)
+            {
+                decimal mddPct = assetAnnualMdds[a][yrGrp.Key] * 100m;
+                sbMd.Append(string.Create(CultureInfo.InvariantCulture, $" {mddPct:0.00}% |"));
+            }
+            sbMd.AppendLine();
+        }
+
+        sbMd.AppendLine();
+        sbMd.AppendLine("## 三、各標的逐月實際含息報酬率與 SPY 距前高跌幅總表（324 個月完整明細，單位：%）");
         sbMd.AppendLine();
         sbMd.AppendLine("| 年月 | SPY收盤價 | SPY距前高跌幅 | SPY | SPYG | QQQ | 台灣0050(TWD) | SPLV(低波) | 動能(SPMO) | 動能(MTUM) | 黃金GLD | 短債SHY | 中長債IEF |");
         sbMd.AppendLine("| :---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");

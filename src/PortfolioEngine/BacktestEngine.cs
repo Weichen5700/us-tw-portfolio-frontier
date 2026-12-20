@@ -51,7 +51,8 @@ public sealed record StrategyBacktestResult(
     StrategyConfig Config,
     StrategySummary Summary,
     IReadOnlyList<StrategyMonthlySnapshot> MonthlySeries,
-    IReadOnlyDictionary<int, decimal> AnnualReturns);
+    IReadOnlyDictionary<int, decimal> AnnualReturns,
+    IReadOnlyDictionary<int, decimal> AnnualMaxDrawdowns);
 
 /// <summary>
 /// 金融級 decimal 資產配置與跨年跌破 38% 分三次買進 QQQ 回測引擎
@@ -270,14 +271,27 @@ public static class BacktestEngine
             ? ((mddRecovery.Value.Year - mddPeak.Year) * 12) + (mddRecovery.Value.Month - mddPeak.Month)
             : ((snapshots.Last().Period.Year - mddPeak.Year) * 12) + (snapshots.Last().Period.Month - mddPeak.Month);
 
-        // 計算各年度報酬率（2000 ~ 2026）
+        // 計算各年度報酬率與各年度內最大跌幅 (Intra-Year MDD，以該年年初/上年底淨值與年內高點起算)（2000 ~ 2026）
         var annualReturns = new Dictionary<int, decimal>();
+        var annualMaxDrawdowns = new Dictionary<int, decimal>();
+        decimal prevYrEndEquity = DefaultInitialCapital;
         foreach (var yrGrp in snapshots.GroupBy(s => s.Period.Year).OrderBy(g => g.Key))
         {
             decimal prod = 1m;
+            decimal yrPeak = prevYrEndEquity;
+            decimal yrMdd = 0m;
+            decimal lastEq = prevYrEndEquity;
             foreach (var s in yrGrp)
+            {
                 prod *= (1m + s.MonthlyReturn);
+                if (s.EndEquity > yrPeak) yrPeak = s.EndEquity;
+                decimal yrDd = yrPeak > 0m ? (s.EndEquity / yrPeak) - 1m : 0m;
+                if (yrDd < yrMdd) yrMdd = yrDd;
+                lastEq = s.EndEquity;
+            }
             annualReturns[yrGrp.Key] = prod - 1m;
+            annualMaxDrawdowns[yrGrp.Key] = yrMdd;
+            prevYrEndEquity = lastEq;
         }
 
         var bestYr = annualReturns.OrderByDescending(kv => kv.Value).First();
@@ -326,6 +340,6 @@ public static class BacktestEngine
             triggerCount,
             string.Join(" ; ", triggerLogs));
 
-        return new StrategyBacktestResult(config, summary, snapshots, annualReturns);
+        return new StrategyBacktestResult(config, summary, snapshots, annualReturns, annualMaxDrawdowns);
     }
 }
