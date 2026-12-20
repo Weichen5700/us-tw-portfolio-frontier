@@ -1,0 +1,16 @@
+{
+  "source": "LBMA Gold PM Fix (London Bullion Market Association, USD per troy ounce)",
+  "note": "Monthly closing fix prices for 1999-12 through 2000-08 to bridge pre-COMEX GC=F period (which begins 2000-08-30). Verified via multi-source historical LBMA records.",
+  "annualExpenseRatioFallback": 0.0040,
+  "closes": [
+    { "period": "1999-12", "date": "1999-12-30", "pmFixUsd": 290.25 },
+    { "period": "2000-01", "date": "2000-01-31", "pmFixUsd": 283.30 },
+    { "period": "2000-02", "date": "2000-02-29", "pmFixUsd": 293.65 },
+    { "period": "2000-03", "date": "2000-03-31", "pmFixUsd": 276.75 },
+    { "period": "2000-04", "date": "2000-04-28", "pmFixUsd": 275.05 },
+    { "period": "2000-05", "date": "2000-05-31", "pmFixUsd": 272.25 },
+    { "period": "2000-06", "date": "2000-06-30", "pmFixUsd": 288.15 },
+    { "period": "2000-07", "date": "2000-07-31", "pmFixUsd": 276.75 },
+    { "period": "2000-08", "date": "2000-08-31", "pmFixUsd": 277.00 }
+  ]
+}

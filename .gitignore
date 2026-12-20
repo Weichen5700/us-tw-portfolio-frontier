@@ -1,0 +1,15 @@
+# .NET 編譯與快取產物
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.pdb
+*.cache
+
+# 作業系統與編輯器暫存檔
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp

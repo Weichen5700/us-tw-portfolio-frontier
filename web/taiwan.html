@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const savedScheme = localStorage.getItem("color-scheme");
+      if (savedScheme === "light" || savedScheme === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = savedScheme;
+      }
+    } catch (_) {}
+  </script>
+  <title>臺股對應線實驗室：0050 / 00713 / 0052 / 00733 / 00635U / 00719B 雙線對照回測</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <nav class="track-nav" aria-label="雙線投資軌道切換導覽">
+      <a href="index.html" class="track-pill">🇺🇸 美股線：單筆配置與效率前緣</a>
+      <a href="cashflow.html" class="track-pill">🇺🇸 美股線：100萬打底＋年投20萬現金流</a>
+      <a href="taiwan.html" class="track-pill is-current" aria-current="page">🇹🇼 臺股對應線：對照標的與雙線並排實測</a>
+    </nav>
+
+    <div class="header-inner">
+      <div class="brand-block">
+        <div class="badge-row">
+          <span class="pill pill-accent">🇹🇼 臺股掛牌真實 ETF 實測（FinMind 日線含息＋分割精算）</span>
+          <span class="pill pill-subtle">🇺🇸 美股線 ⇄ 🇹🇼 臺股線 平行雙軌對決</span>
+        </div>
+        <h1>臺股對應線實驗室：將 40 / 40 / 20 原本配置完整落地臺股</h1>
+        <p class="subtitle">
+          精選臺灣證券交易所與櫃買中心實際掛牌、成交量充足的對應 ETF，讓您用同一套「<strong>核心大盤 ＋ 低波或動能科技 ＋ 短中天期美債</strong>」邏輯，同步檢視 <strong>2018-06 起全員實盤</strong>與 <strong>2008 金融海嘯長週期</strong>的臺美雙線表現。
+        </p>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="theme-toggle-btn" class="btn-secondary" aria-label="切換深淺色主題">
+          <span id="theme-toggle-label">切換深／淺色主題</span>
+        </button>
+        <button type="button" id="export-tw-csv-btn" class="btn-primary">
+          匯出臺股線逐月帳本 CSV
+        </button>
+      </div>
+    </div>
+
+    <details class="acronym-glossary" open>
+      <summary>🧭 美股原版 ⇄ 臺股真實掛牌 ETF 完整對照指南表（點擊收合／展開）</summary>
+      <div class="table-wrapper" style="max-block-size:340px;margin-block-start:0.65rem">
+        <table id="tw-mapping-table">
+          <caption class="sr-only">美股標的與臺股掛牌對應標的明細對照表</caption>
+          <thead>
+            <tr>
+              <th scope="col">配置角色</th>
+              <th scope="col">🇺🇸 美股原版</th>
+              <th scope="col">🇹🇼 臺股對應標的</th>
+              <th scope="col">上市/櫃日期</th>
+              <th scope="col">經理+保管費</th>
+              <th scope="col">2018-06~2026-12 實盤年化 / MDD</th>
+              <th scope="col">實戰選用提醒</th>
+            </tr>
+          </thead>
+          <tbody id="tw-mapping-tbody"></tbody>
+        </table>
+      </div>
+    </details>
+  </header>
+
+  <main class="main-container">
+    <!-- 頂部：四卡並排雙線終極對決區 -->
+    <section class="benchmark-vs-banner" aria-labelledby="tw-bm-heading">
+      <div class="section-title-row">
+        <div>
+          <h2 id="tw-bm-heading">⚖️ 同一歷史時間窗並排對決：臺股大盤 vs. 美股大盤 vs. 美股平行配置 vs. 目前臺股路線</h2>
+          <p class="section-desc" id="tw-window-desc">目前檢視區間：2018-06 至 2026-12（8.58 年，9 檔臺股核心 ETF 含黃金 00635U 全員 100% 掛牌實盤、零模型推估）。</p>
+        </div>
+      </div>
+      <div class="benchmark-compare-grid four-col" id="tw-benchmark-container"></div>
+    </section>
+
+    <!-- 九大臺股實戰配置卡片（含黃金避險對照） -->
+    <section class="sweet-spot-banner" aria-labelledby="tw-routes-heading">
+      <div class="section-title-row">
+        <div>
+          <h2 id="tw-routes-heading">✨ 臺股對應線九大實戰配置（對齊 40 / 40 / 20、雙債與 00635U 黃金結構，點擊立即套用）</h2>
+          <p class="section-desc">涵蓋低波 <code>00713</code>、強攻科技 <code>0052</code>、中小動能 <code>00733</code> 與黃金 <code>00635U</code>，皆可直接下單執行。</p>
+        </div>
+      </div>
+      <div class="recipe-cards" id="tw-recipe-cards"></div>
+    </section>
+
+    <div class="simulator-grid">
+      <!-- 左側控制面板 -->
+      <aside class="control-card" aria-label="臺股線時間窗、模式與比例設定">
+        <div class="control-header">
+          <h3>1. 時間窗與投資現金流模式</h3>
+        </div>
+        <div class="dip-controls">
+          <div class="field-row">
+            <label for="tw-window-select">回測歷史時間窗</label>
+            <select id="tw-window-select" class="select-input">
+              <option value="live_2018" selected>★ 2018-06～2026-12（8.6年，全員9檔含黃金00635U 100% 真實掛牌零推估）</option>
+              <option value="long_2008">2008-01～2026-12（19.0年含金融海嘯；未上市前以0056/台幣美債/黃金銜接）</option>
+            </select>
+          </div>
+          <p id="tw-proxy-notice" class="weight-warning" hidden>
+            長週期透明提醒：2008-01 起算期間，0050、0052、0056 全程為真實 ETF；00713 於 2017-09 上市前以 0056 銜接，00635U 於 2015-04 上市前以真實美股 GLD 換算台幣匯率銜接，00719B/00697B 於 2018/2017 上櫃前以真實 SHY/IEF 換算台幣匯率銜接。
+          </p>
+
+          <div class="field-row">
+            <label for="tw-invest-mode-select">投入本金與現金流模式</label>
+            <select id="tw-invest-mode-select" class="select-input">
+              <option value="lump" selected>★ 單筆一次投入（初始 100 萬新臺幣複利）</option>
+              <option value="cashflow">100 萬台幣打底 ＋ 每年再投 20 萬台幣（股災全放成長位）</option>
+            </select>
+          </div>
+
+          <div class="field-row">
+            <label for="tw-us-parallel-select">右上角「🇺🇸 美股平行線」對照組合</label>
+            <select id="tw-us-parallel-select" class="select-input">
+              <option value="us_spy_splv" selected>美股：40% SPY + 40% SPLV + 20% SHY</option>
+              <option value="us_spy_spmo">美股：40% SPY + 40% SPMO + 20% SHY</option>
+              <option value="us_spy_0050_vt">美股：40% SPY + 20% 0050(USD) + 20% VT + 20% SHY</option>
+              <option value="us_gold5_lowvol">美股：35% SPY + 40% SPLV + 5% GLD + 20% SHY (5%黃金)</option>
+              <option value="us_gold10_factor">美股：25% SPMO + 25% SPLV + 10% GLD + 20% SHY + 20% IEF</option>
+              <option value="us_permanent">美股：25% SPY + 25% GLD + 25% SHY + 25% IEF (永久組合)</option>
+            </select>
+          </div>
+        </div>
+
+        <hr class="divider">
+
+        <div class="control-header">
+          <h3>2. 臺股 ETF 比例調整</h3>
+          <div class="weight-sum-bar">
+            <span>總和：<strong id="tw-weight-total">100%</strong></span>
+            <button type="button" id="tw-normalize-btn" class="btn-xs">正規化 100%</button>
+          </div>
+        </div>
+        <div class="sliders-group" id="tw-sliders-container"></div>
+
+        <hr class="divider">
+
+        <div class="control-header">
+          <h3>3. 逢大跌賣債轉買成長反擊（選配）</h3>
+        </div>
+        <div class="dip-controls">
+          <div class="field-row">
+            <label for="tw-dip-mode-select">0050 大跌時美債轉進／質押反擊模式</label>
+            <select id="tw-dip-mode-select" class="select-input">
+              <option value="all" selected>★ 跌破門檻將美債全出（保留黃金 00635U）＋質押分 3 次買入 1/3【0052】</option>
+              <option value="keep_pledge">🔒 留債不動：不賣美債，僅用質押加碼買進【0052】</option>
+              <option value="none">關閉抄底與質押（維持每年底固定再平衡）</option>
+            </select>
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-label-row">
+              <label for="tw-th-range">0050 價格自前高累積下跌觸發點</label>
+              <span class="slider-val-badge" id="tw-th-val">-30%</span>
+            </div>
+            <input type="range" id="tw-th-range" min="20" max="45" step="1" value="30" aria-valuetext="跌破 30%">
+            <div class="slider-hint">臺股歷史上 0050 在 2008（-52.3% 月底）、2011（-31.5%）、2022（-31.9%）曾跌破 -30%。</div>
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-label-row">
+              <label for="tw-pledge-range">臺股股票質押加碼比例（留七成防守，上限建議 30%）</label>
+              <span class="slider-val-badge" id="tw-pledge-val">30%</span>
+            </div>
+            <input type="range" id="tw-pledge-range" min="0" max="50" step="5" value="30" aria-valuetext="30%">
+            <div class="slider-hint">觸發時以庫存 ETF 向券商質押借入淨值之 30% 分 3 批加碼 0052，0050 回到前高即獲利了結清償本息。設 0% 即不質押。</div>
+          </div>
+
+          <div class="field-row">
+            <label for="tw-pledge-rate-select">臺股證券質押年利率假設</label>
+            <select id="tw-pledge-rate-select" class="select-input">
+              <option value="2">2.0% 年利率</option>
+              <option value="2.5" selected>★ 2.5% 年利率（臺灣主流券商質押水準）</option>
+              <option value="3">3.0% 年利率</option>
+              <option value="3.5">3.5% 年利率（升息保守）</option>
+            </select>
+          </div>
+        </div>
+      </aside>
+
+      <!-- 右側結果與雙線比較圖表 -->
+      <div class="results-column">
+        <div class="kpi-grid" id="tw-kpi-container" aria-live="polite"></div>
+        <div class="diagnosis-box" id="tw-diagnosis-box"></div>
+
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <h3>📈 臺股線 vs. 美股大盤與平行配置：累積資產成長曲線</h3>
+              <p class="chart-sub">藍色實線為您目前的臺股配置，橘虛線為同期「美股平行配置（美元原幣）」、灰線為 100% 0050、紫虛線為 100% SPY</p>
+            </div>
+            <div class="chart-controls">
+              <label class="toggle-chip">
+                <input type="checkbox" id="tw-log-toggle">
+                <span>對數座標（Log Scale）</span>
+              </label>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="tw-equity-canvas" width="920" height="340" aria-label="臺美雙線累積資產成長曲線圖"></canvas>
+            <div id="tw-equity-tooltip" class="chart-tooltip" hidden></div>
+          </div>
+          <div class="chart-legend" id="tw-equity-legend"></div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <h3>🛡️ 臺美雙線水下回檔保護效果圖（心理承受度考驗）</h3>
+              <p class="chart-sub">檢視加入 00713 高息低波與 00719B 短期美債後，如何把臺股近三成～五成的波動大幅收斂</p>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="tw-dd-canvas" width="920" height="270" aria-label="臺美雙線水下回檔保護比較圖"></canvas>
+            <div id="tw-dd-tooltip" class="chart-tooltip" hidden></div>
+          </div>
+        </div>
+
+        <div class="card-block">
+          <h3>📅 逐年實際含息報酬率對比表（臺股目前路線 vs. 0050 vs. 0052 vs. 00713 vs. 黃金 00635U vs. 美股 SPY）</h3>
+          <div tabindex="0" role="region" aria-labelledby="tw-annual-caption" class="table-wrapper">
+            <table>
+              <caption id="tw-annual-caption" class="sr-only">臺股配置與主要臺美 ETF 逐年實際含息報酬率表</caption>
+              <thead>
+                <tr>
+                  <th scope="col">年度</th>
+                  <th scope="col">★ 目前臺股配置</th>
+                  <th scope="col">100% 0050</th>
+                  <th scope="col">100% 0052</th>
+                  <th scope="col">100% 00713</th>
+                  <th scope="col">100% 00733</th>
+                  <th scope="col">100% 00635U (黃金)</th>
+                  <th scope="col">100% 00719B</th>
+                  <th scope="col">🇺🇸 美股平行線</th>
+                  <th scope="col">100% SPY(USD)</th>
+                  <th scope="col">對標全押 SPY (漲跌差)</th>
+                </tr>
+              </thead>
+              <tbody id="tw-annual-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>臺股對應線資料來源：FinMind（臺灣證交所／櫃買中心每日收盤價與全部現金股利紀錄，含 0050 2025-06 一拆四與 0052 2025-11 一拆七分割校正）。</p>
+  </footer>
+
+  <script src="data/taiwan_dataset.js"></script>
+  <script src="taiwan.js"></script>
+</body>
+</html>

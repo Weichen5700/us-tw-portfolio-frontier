@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const savedScheme = localStorage.getItem("color-scheme");
+      if (savedScheme === "light" || savedScheme === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = savedScheme;
+      }
+    } catch (_) {}
+  </script>
+  <title>實戰現金流專頁：100萬打底＋每年投入20萬美元（股災全放成長位）｜2000–2026 回測</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <nav class="track-nav" aria-label="雙線投資軌道切換導覽">
+      <a href="index.html" class="track-pill">🇺🇸 美股線：單筆配置與效率前緣</a>
+      <a href="cashflow.html" class="track-pill is-current" aria-current="page">🇺🇸 美股線：100萬打底＋年投20萬現金流</a>
+      <a href="taiwan.html" class="track-pill">🇹🇼 臺股對應線：對照標的與雙線並排實測</a>
+    </nav>
+    <div class="header-inner">
+      <div class="brand-block">
+        <div class="badge-row">
+          <span class="pill pill-accent">💰 實戰現金流累積專頁（2000–2026 真實月度含息資料）</span>
+          <span class="pill pill-subtle">100 萬美元打底 ＋ 每年再投 20 萬美元</span>
+        </div>
+        <h1>百萬打底 ＋ 每年加碼 20 萬美元：股災全押「成長位置」財富模擬室</h1>
+        <p class="subtitle">
+          貼近真實人生持續賺錢投入節奏：<strong>2000 年初先以 $1,000,000 美元打底，之後每年持續投入 $200,000 美元</strong>。平時依配置比例定期買進；<strong>一旦遇到股災，當期定期定額資金 100% 全數集中打入「成長位置」低檔囤股</strong>！
+        </p>
+      </div>
+      <div class="header-actions">
+        <a href="index.html" class="btn-gold-nav">
+          ⬅ 返回單筆本金效率前緣實驗室
+        </a>
+        <button type="button" id="theme-toggle-btn" class="btn-secondary" aria-label="切換深淺色主題">
+          <span id="theme-toggle-label">切換深／淺色主題</span>
+        </button>
+        <button type="button" id="export-cf-csv-btn" class="btn-primary">
+          匯出 27 年現金流帳本 CSV
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <!-- 頂部：同樣投入總本金（如 620 萬美元）下的基準對決卡 -->
+    <section class="benchmark-vs-banner" aria-labelledby="cf-bm-heading">
+      <div class="section-title-row">
+        <div>
+          <h2 id="cf-bm-heading">⚖️ 相同現金流基準直觀對決：100% 全投大盤 vs. 您目前選取的配置路線</h2>
+          <p class="section-desc">以下三組皆以完全相同的現金流（預設 100 萬打底 ＋ 26 年各投 20 萬 ＝ 累計總本金 620 萬美元）真實滾動 27 年之結果。</p>
+        </div>
+      </div>
+      <div class="benchmark-compare-grid" id="cf-benchmark-container">
+        <!-- 由 cashflow.js 即時渲染 -->
+      </div>
+    </section>
+
+    <!-- 六大核心配置路線（將使用者最喜愛的兩組極簡 40/40/20 純短債放最前面！） -->
+    <section class="sweet-spot-banner" aria-labelledby="cf-routes-heading">
+      <div class="section-title-row">
+        <div>
+          <h2 id="cf-routes-heading">✨ 核心「真數據零模型」質押抗震與極簡現金流路線（點擊卡片一鍵切換）</h2>
+          <p class="section-desc">前 3 組<strong>完全不含早年推測模型</strong>，運用「高公債防禦＋深跌質押 30%」追上大盤累積規模並大幅減半最大跌幅；卡片也會切換其建議的深跌門檻與質押設定。</p>
+        </div>
+      </div>
+      <div class="recipe-cards" id="cf-recipe-cards">
+        <!-- 由 cashflow.js 即時渲染 -->
+      </div>
+    </section>
+
+    <!-- 主模擬區 -->
+    <div class="simulator-grid">
+      <!-- 左側現金流與股災轉向設定面板 -->
+      <aside class="control-card" aria-label="現金流規模與股災全放成長股設定">
+        <div class="control-header">
+          <h3>1. 打底本金與每年加碼現金流</h3>
+        </div>
+
+        <div class="dip-controls">
+          <div class="slider-item">
+            <div class="slider-label-row">
+              <label for="init-cap-range">2000 年初打底本金（萬美元）</label>
+              <span class="slider-val-badge" id="init-cap-val">$100 萬</span>
+            </div>
+            <input type="range" id="init-cap-range" min="20" max="500" step="10" value="100" aria-valuetext="100 萬美元">
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-label-row">
+              <label for="annual-add-range">每年定期新增投入（萬美元／年）</label>
+              <span class="slider-val-badge" id="annual-add-val">$20 萬/年</span>
+            </div>
+            <input type="range" id="annual-add-range" min="0" max="100" step="5" value="20" aria-valuetext="每年 20 萬美元">
+          </div>
+
+          <div class="field-row">
+            <label for="contrib-schedule-select">定期定額扣款頻率與起算年</label>
+            <select id="contrib-schedule-select" class="select-input">
+              <option value="monthly_2001" selected>★ 每月平均定期定額（自 2001 起共 26 年，總本金 620 萬）</option>
+              <option value="monthly_2000">每月平均定期定額（自 2000 首月即開始共 27 年，總本金 640 萬）</option>
+              <option value="annual_jan_2001">每年初單筆投入一筆（自 2001 年 1 月起共 26 筆，總本金 620 萬）</option>
+            </select>
+          </div>
+        </div>
+
+        <hr class="divider">
+
+        <div class="control-header">
+          <h3>2. 股災年定期定額全放「成長位置」規則</h3>
+        </div>
+
+        <div class="dip-controls">
+          <div class="field-row">
+            <label for="crash-dca-mode-select">股災來臨時新資金（20萬/年）投法</label>
+            <select id="crash-dca-mode-select" class="select-input">
+              <option value="regime" selected>★ 進入股災至回到前高期間：定期定額 100% 全放成長位置</option>
+              <option value="calendar_year">僅在「觸及股災之該日曆年度」：定期定額 100% 全放成長位置</option>
+              <option value="off">不轉向：無論牛熊永遠按固定比例定期定額</option>
+            </select>
+          </div>
+
+          <div class="field-row">
+            <label for="growth-slot-select">指定「成長的那個位置」買入標的</label>
+            <select id="growth-slot-select" class="select-input">
+              <option value="AUTO" selected>★ 自動對應組合內成長引擎（SPMO / SPYG / SPY）</option>
+              <option value="MOM_SPMO">強制全放 SPMO（標普 500 動能成長）</option>
+              <option value="QQQ">強制全放 QQQ（那斯達克 100 科技成長）</option>
+              <option value="SPYG">強制全放 SPYG（標普 500 成長股）</option>
+              <option value="SPY">強制全放 SPY（標普 500 大盤核心）</option>
+            </select>
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-label-row">
+              <label for="crash-th-range">認定「股災到了」之 SPY 跌幅門檻</label>
+              <span class="slider-val-badge" id="crash-th-val">-20%</span>
+            </div>
+            <input type="range" id="crash-th-range" min="15" max="35" step="1" value="20" aria-valuetext="跌破 20%">
+            <div class="slider-hint">預設 -20%（國際公認熊市股災線，涵蓋 2001–02、2008–09、2020、2022 股災）。</div>
+          </div>
+        </div>
+
+        <hr class="divider">
+
+        <div class="control-header">
+          <h3>3. 舊債券部位逢深跌反擊（選配疊加）</h3>
+        </div>
+
+        <div class="dip-controls">
+          <div class="field-row">
+            <label for="old-bond-dip-select">帳上既有債券／質押深跌反擊動作</label>
+            <select id="old-bond-dip-select" class="select-input">
+              <option value="all_bonds" selected>★ 雙引擎：深跌全賣舊公債（SHY+IEF，保留黃金 GLD）＋質押加碼買進</option>
+              <option value="shy_only">深跌僅將帳上「短債 SHY」＋質押加碼買進</option>
+              <option value="pledge_only">🔒 留債不動：不賣舊債券，僅用質押加碼買進</option>
+              <option value="none">不動舊債且不質押（純看「股災新資金全放成長位」單一效果）</option>
+            </select>
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-label-row">
+              <label for="bond-dip-th-range">舊債券／質押發動反擊跌幅區間</label>
+              <span class="slider-val-badge" id="bond-dip-th-val">-38%</span>
+            </div>
+            <input type="range" id="bond-dip-th-range" min="25" max="45" step="1" value="38" aria-valuetext="跌破 38%">
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-label-row">
+              <label for="cf-pledge-ratio-range">危機質押加碼比例（留七成防守，上限建議 30%）</label>
+              <span class="slider-val-badge" id="cf-pledge-ratio-val">30%</span>
+            </div>
+            <input type="range" id="cf-pledge-ratio-range" min="0" max="50" step="5" value="30" aria-valuetext="30%">
+            <div class="slider-hint">深跌觸發時按當下淨值質押借入此比例資金分 3 批抄底，回到前高賣出還款。設 0% 即純自有資金。</div>
+          </div>
+
+          <div class="two-col-fields">
+            <div class="field-row">
+              <label for="cf-pledge-rate-select">質押年利率成本</label>
+              <select id="cf-pledge-rate-select" class="select-input">
+                <option value="2.5">2.5% 年利率</option>
+                <option value="3" selected>★ 3.0% 年利率</option>
+                <option value="4">4.0% 年利率</option>
+                <option value="5">5.0% 年利率</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <label for="cf-attack-asset-select">深跌抄底買進標的</label>
+              <select id="cf-attack-asset-select" class="select-input">
+                <option value="QQQ" selected>★ QQQ（那指 100）</option>
+                <option value="SPY">SPY（標普 500）</option>
+                <option value="0050_USD">0050(USD)（台灣50美元版）</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <hr class="divider">
+
+        <div class="control-header">
+          <h3>4. 常態配置比例微調</h3>
+          <div class="weight-sum-bar">
+            <span>總和：<strong id="cf-weight-total">100%</strong></span>
+            <button type="button" id="cf-normalize-btn" class="btn-xs">正規化 100%</button>
+          </div>
+        </div>
+        <div class="sliders-group" id="cf-sliders-container"></div>
+      </aside>
+
+      <!-- 右側結果與圖表 -->
+      <div class="results-column">
+        <div class="kpi-grid" id="cf-kpi-container" aria-live="polite"></div>
+
+        <div class="diagnosis-box" id="cf-diagnosis-box"></div>
+
+        <!-- 圖表 1：總資產累積 vs 累計投入本金 -->
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <h3>💰 2000–2026 實戰總資產累積曲線 vs. 累計投入總本金（單位：萬美元）</h3>
+              <p class="chart-sub">綠色階梯線為您口袋掏出的累計總本金（$100萬 ➔ $620萬），上方曲線為複利與股災加碼滾出的總財富</p>
+            </div>
+            <div class="chart-controls">
+              <label class="toggle-chip">
+                <input type="checkbox" id="cf-log-toggle">
+                <span>切換對數座標（預設線性直觀檢視千萬美元財富差距）</span>
+              </label>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="cf-equity-canvas" width="920" height="350" aria-label="2000至2026實戰現金流總資產成長圖"></canvas>
+            <div id="cf-equity-tooltip" class="chart-tooltip" hidden></div>
+          </div>
+          <div class="chart-legend" id="cf-equity-legend"></div>
+        </div>
+
+        <!-- 圖表 2：水下最大跌幅保護圖 -->
+        <div class="chart-card">
+          <div class="chart-header">
+            <div>
+              <h3>🛡️ 2000–2026 總資產水下回檔保護圖（心理承受度考驗）</h3>
+              <p class="chart-sub">在身價累積至數百萬、數千萬美元過程中，檢視資產從歷史峰值回落的最大痛感（純 SPY 定投仍深跌 -45.50%）</p>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="cf-dd-canvas" width="920" height="270" aria-label="2000至2026現金流組合水下回檔圖"></canvas>
+            <div id="cf-dd-tooltip" class="chart-tooltip" hidden></div>
+          </div>
+        </div>
+
+        <!-- 2000–2026 逐年現金流投入、股災轉向與年底總資產明細表 -->
+        <div class="card-block">
+          <h3>📅 2000–2026 逐年本金投入、股災全押成長位標記與年底總資產明細表（單位：萬美元）</h3>
+          <div tabindex="0" role="region" aria-labelledby="cf-annual-caption" class="table-wrapper">
+            <table>
+              <caption id="cf-annual-caption" class="sr-only">2000 至 2026 逐年現金流投入與總資產累積明細表</caption>
+              <thead>
+                <tr>
+                  <th scope="col">年度</th>
+                  <th scope="col">當年投入新資金</th>
+                  <th scope="col">累計總投入本金</th>
+                  <th scope="col">當年定期定額投放模式</th>
+                  <th scope="col">年底總資產</th>
+                  <th scope="col">累計淨賺獲利</th>
+                  <th scope="col">累計總報酬 %</th>
+                  <th scope="col">對標全押 SPY 總資產 (差額)</th>
+                  <th scope="col">對照：無轉向定投資產</th>
+                </tr>
+              </thead>
+              <tbody id="cf-annual-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>實戰現金流模擬專頁｜資料區間：2000-01 至 2026-12（共 324 個月真實含息總報酬）。內部報酬率 IRR（Internal Rate of Return）採精確月度現金流折現計算。</p>
+  </footer>
+
+  <script src="data/market_dataset.js"></script>
+  <script src="cashflow.js"></script>
+</body>
+</html>

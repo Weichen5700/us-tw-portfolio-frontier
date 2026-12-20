@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const savedScheme = localStorage.getItem("color-scheme");
+      if (savedScheme === "light" || savedScheme === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = savedScheme;
+      }
+    } catch (_) {}
+  </script>
+  <title>2000–2026 資產配置效率前緣與「醍醐味」回檔保護回測實驗室</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <nav class="track-nav" aria-label="雙線投資軌道切換導覽">
+      <a href="index.html" class="track-pill is-current" aria-current="page">🇺🇸 美股線：單筆配置與效率前緣</a>
+      <a href="cashflow.html" class="track-pill">🇺🇸 美股線：100萬打底＋年投20萬現金流</a>
+      <a href="taiwan.html" class="track-pill">🇹🇼 臺股對應線：對照標的與雙線並排實測</a>
+    </nav>
+    <div class="header-inner">
+      <div class="brand-block">
+        <div class="badge-row">
+          <span class="pill pill-accent">真實歷史資料 2000-01 至 2026-12（324 個月）</span>
+          <span class="pill pill-subtle">18,334 組可行比例尋優（含 GLD 黃金）</span>
+        </div>
+        <h1>資產配置效率前緣與「醍醐味」最大跌幅保護實驗室</h1>
+        <p class="subtitle">
+          以 27 年跨世代真實含息資料（涵蓋 2000 網路泡沫、2008 金融海嘯、2020 疫情、2022 暴力升息與 2026 最新行情），尋找<strong>經得起回測、實戰簡潔可行、大幅壓低最大跌幅（MDD，Maximum Drawdown，最大回檔）且報酬超越純大盤</strong>的黃金比例。
+        </p>
+      </div>
+      <div class="header-actions">
+        <a href="cashflow.html" class="btn-gold-nav">
+          💰 前往實戰現金流專頁（100萬打底＋年投20萬）➔
+        </a>
+        <button type="button" id="theme-toggle-btn" class="btn-secondary" aria-label="切換深淺色主題">
+          <span id="theme-toggle-label">切換深／淺色主題</span>
+        </button>
+        <button type="button" id="export-custom-csv-btn" class="btn-primary">
+          匯出目前配置 324 月帳本 CSV
+        </button>
+      </div>
+    </div>
+
+    <details class="acronym-glossary">
+      <summary>📖 標的代號與金融技術縮寫完整對照表（點擊展開／收合）</summary>
+      <div class="glossary-grid">
+        <div><strong>ETF</strong>（Exchange-Traded Fund，指數股票型基金）</div>
+        <div><strong>SPY</strong>（SPDR S&P 500 ETF Trust，標普 500 指數 ETF）</div>
+        <div><strong>SPYG</strong>（SPDR Portfolio S&P 500 Growth ETF，標普 500 成長股 ETF）</div>
+        <div><strong>QQQ</strong>（Invesco QQQ Trust，那斯達克 100 指數 ETF，逢大跌轉換攻擊標的）</div>
+        <div><strong>SPLV</strong>（Invesco S&P 500 Low Volatility ETF，標普 500 低波動 ETF）</div>
+        <div><strong>SPMO</strong>（Invesco S&P 500 Momentum ETF，標普 500 動能因子 ETF）</div>
+        <div><strong>MTUM</strong>（iShares MSCI USA Momentum Factor ETF，MSCI 美國動能因子 ETF）</div>
+        <div><strong>0050</strong>（元大台灣卓越 50 ETF，以 TWD（New Taiwan Dollar，新臺幣）原幣含息精算）</div>
+        <div><strong>GLD</strong>（SPDR Gold Shares，實體黃金指數股票型基金，2004-11 前以 COMEX 期貨與 LBMA 定盤價扣費銜接）</div>
+        <div><strong>00635U</strong>（期元大 S&P 黃金 ETF，臺股黃金避險對應標的）</div>
+        <div><strong>SHY</strong>（iShares 1-3 Year Treasury Bond ETF，美國 1-3 年期短期公債 ETF）</div>
+        <div><strong>IEF</strong>（iShares 7-10 Year Treasury Bond ETF，美國 7-10 年期中期公債 ETF）</div>
+        <div><strong>CAGR</strong>（Compound Annual Growth Rate，年化複合成長率／年化報酬率）</div>
+        <div><strong>MDD</strong>（Maximum Drawdown，最大跌幅／最大回檔，衡量投資人心理承受極限）</div>
+        <div><strong>ATH</strong>（All-Time High，歷史高點；以 SPY 不含息收盤價監測跨年累積跌幅）</div>
+        <div><strong>Calmar</strong>（Calmar Ratio，卡瑪比率 = 年化報酬率 ÷ 最大跌幅絕對值，衡量每承受 1% 最大跌幅換取之年化報酬）</div>
+      </div>
+    </details>
+  </header>
+
+  <main class="main-container">
+    <!-- 新增：一目了然的「100% 全投 SPY vs 100% 全投 QQQ vs 目前路線」基準並排對照區 -->
+    <section class="benchmark-vs-banner" aria-labelledby="benchmark-vs-heading">
+      <div class="section-title-row">
+        <div>
+          <h2 id="benchmark-vs-heading">⚖️ 核心基準值直觀對決：100% 全投入大盤 vs. 您目前選取的配置路線</h2>
+          <p class="section-desc">不必在圖表裡猜數字——直接並排比對「全押 SPY」、「全押 QQQ」與「目前配置路線」27 年來的報酬率與最痛跌幅差距。</p>
+        </div>
+      </div>
+      <div class="benchmark-compare-grid" id="benchmark-compare-container">
+        <!-- 由 app.js 即時渲染 100% SPY、100% QQQ、100% 0050 與 ★目前選取路線 的直觀對照卡 -->
+      </div>
+    </section>
+
+    <!-- 頂部：六大實證與極簡配置路線（一鍵套用，預設採用更貼近人性的 -35% 彈性發動） -->
+    <section class="sweet-spot-banner" aria-labelledby="sweet-spot-heading">
+      <div class="section-title-row">
+        <div>
+          <h2 id="sweet-spot-heading">✨ 核心「真數據零模型」質押抗震與極簡配置路線（點擊卡片立即套用）</h2>
+          <p class="section-desc">本頁為「2000 年單筆本金複利」比較（前 3 組<strong>完全不使用早年推測模型</strong>，以高公債防守＋危機質押 30% 追平大盤且最大回檔壓半）；若要模擬<strong>「100 萬打底＋每年再投 20 萬」</strong>，請進現金流專頁。</p>
+        </div>
+        <a href="cashflow.html" class="btn-gold-nav">💰 開啟「100萬＋每年20萬」現金流模擬專頁 ➔</a>
+      </div>
+      <div class="recipe-cards" id="recipe-cards-container">
+        <!-- 由 app.js 依真實回測精確渲染六張推薦卡片與即時比較數據 -->
+      </div>
+    </section>
+
+    <!-- 導覽分頁列 (遵循 Modern Web Guidance Tabs 規範) -->
+    <div class="tabs-shell">
+      <div class="tablist-scroller" role="tablist" aria-label="量化分析與資料檢視分頁">
+        <button type="button" role="tab" id="tab-simulator" aria-selected="true" data-panel="panel-simulator">
+          🎛️ 自訂比例即時回測與回檔保護圖
+        </button>
+        <button type="button" role="tab" id="tab-frontier" aria-selected="false" data-panel="panel-frontier">
+          🧭 18,334 組效率前緣散佈雷達圖
+        </button>
+        <button type="button" role="tab" id="tab-matrix" aria-selected="false" data-panel="panel-matrix">
+          📊 52 組矩陣大對比可排序總表
+        </button>
+        <button type="button" role="tab" id="tab-data" aria-selected="false" data-panel="panel-data">
+          📅 2000–2026 年與月實際數值庫
+        </button>
+      </div>
+
+      <!-- 分頁 1：自訂比例即時回測實驗室 -->
+      <div role="tabpanel" id="panel-simulator" aria-labelledby="tab-simulator">
+        <div class="panel-inner simulator-grid">
+          <!-- 左側控制面板 -->
+          <aside class="control-card" aria-label="資產配置比例與抄底規則設定">
+            <div class="control-header">
+              <h3>1. 資產配置比例設定</h3>
+              <div class="weight-sum-bar">
+                <span>目前總和：<strong id="weight-total-text">100%</strong></span>
+                <button type="button" id="normalize-btn" class="btn-xs">一鍵正規化 100%</button>
+              </div>
+            </div>
+            <p id="weight-warning" class="weight-warning" hidden>
+              提示：目前輸入總和非 100%，系統回測已自動依比例換算為有效權重（或點擊上方「一鍵正規化 100%」）。
+            </p>
+
+            <div class="sliders-group" id="asset-sliders-container">
+              <!-- 各資產原生 range sliders 由 JS 產生並同步進度填滿 -->
+            </div>
+
+            <hr class="divider">
+
+            <div class="control-header">
+              <h3>2. 逢大跌彈性加碼反擊設定（選配）</h3>
+            </div>
+
+            <div class="dip-controls">
+              <div class="field-row">
+                <label for="dip-mode-select">大跌時債券／質押發動模式</label>
+                <select id="dip-mode-select" class="select-input">
+                  <option value="2">★ 全賣公債部位（SHY + IEF，保留黃金 GLD）分批買進攻標的</option>
+                  <option value="1">僅動用「短債 SHY」分批買進（保留 IEF）</option>
+                  <option value="3">🔒 留債不動，僅用質押加碼買進（守住債息不賣債）</option>
+                  <option value="0">不發動逢低加碼與質押（純看靜態比例表現）</option>
+                </select>
+              </div>
+
+              <div class="slider-item" id="threshold-slider-wrap">
+                <div class="slider-label-row">
+                  <label for="threshold-range">人性化發動跌幅區間（-30% 觀察～-38%）</label>
+                  <span class="slider-val-badge" id="threshold-val-text">-38%</span>
+                </div>
+                <input type="range" id="threshold-range" min="20" max="50" step="1" value="38" aria-valuetext="跌破 38%">
+                <div class="slider-hint">實戰 -30% 以下密切注意，有開 30% 質押時建議忍到 <strong>-35%～-38%</strong> 再扣板機，避免 2008 級深跌過早滿倉放大回檔。</div>
+              </div>
+
+              <div class="slider-item" id="pledge-slider-wrap">
+                <div class="slider-label-row">
+                  <label for="pledge-ratio-range">危機質押加碼比例（留足七成防守，上限建議 30%）</label>
+                  <span class="slider-val-badge" id="pledge-ratio-val-text">30%</span>
+                </div>
+                <input type="range" id="pledge-ratio-range" min="0" max="50" step="5" value="30" aria-valuetext="30%">
+                <div class="slider-hint">觸發當下按淨值額外借入該比例資金分批抄底，回到前高賣出還款（扣除利率成本）並還原配置；設 0% 即純自有資金。</div>
+              </div>
+
+              <div class="two-col-fields">
+                <div class="field-row">
+                  <label for="pledge-rate-select">質押年利率成本</label>
+                  <select id="pledge-rate-select" class="select-input">
+                    <option value="2.5">2.5% 年利率</option>
+                    <option value="3" selected>★ 3.0% 年利率（實戰估計）</option>
+                    <option value="4">4.0% 年利率（偏保守）</option>
+                    <option value="5">5.0% 年利率（高息環境）</option>
+                  </select>
+                </div>
+
+                <div class="field-row">
+                  <label for="attack-asset-select">危機抄底進攻標的</label>
+                  <select id="attack-asset-select" class="select-input">
+                    <option value="QQQ" selected>★ QQQ（那斯達克 100）</option>
+                    <option value="SPY">SPY（標普 500 大盤）</option>
+                    <option value="0050_USD">0050(USD)（台灣五十美元版）</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="two-col-fields">
+                <div class="field-row">
+                  <label for="tranche-count-select">分批打入 QQQ 次數</label>
+                  <select id="tranche-count-select" class="select-input">
+                    <option value="1">單筆一次全買 (1 次)</option>
+                    <option value="2">分 2 次 (每次 1/2)</option>
+                    <option value="3" selected>★ 分 3 次 (每次 1/3)</option>
+                    <option value="4">分 4 次 (每次 1/4)</option>
+                    <option value="6">分 6 次 (每次 1/6)</option>
+                  </select>
+                </div>
+
+                <div class="field-row">
+                  <label for="tranche-interval-select">每次買進間隔月數</label>
+                  <select id="tranche-interval-select" class="select-input">
+                    <option value="1" selected>★ 每隔 1 個月</option>
+                    <option value="2">每隔 2 個月</option>
+                    <option value="3">每隔 3 個月</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="two-col-fields">
+                <div class="field-row">
+                  <label for="rebalance-select">平時常態再平衡頻率</label>
+                  <select id="rebalance-select" class="select-input">
+                    <option value="annual" selected>每年底固定再平衡</option>
+                    <option value="semiannual">每半年再平衡</option>
+                    <option value="none">平時不自動再平衡</option>
+                  </select>
+                </div>
+
+                <div class="field-row">
+                  <label for="trigger-signal-select">SPY 前高跌幅監測口徑</label>
+                  <select id="trigger-signal-select" class="select-input">
+                    <option value="monthly" selected>月底收盤價口徑</option>
+                    <option value="daily">日線盤中最低收盤口徑</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          <!-- 右側即時回測結果與圖表 -->
+          <div class="results-column">
+            <!-- 核心 KPI 對比儀表板 -->
+            <div class="kpi-grid" id="kpi-cards-container" aria-live="polite">
+              <!-- JS 動態更新 6 張核心指標與 SPY 對照差值 -->
+            </div>
+
+            <!-- 實戰可行性與跨時代穩健性診斷條 -->
+            <div class="diagnosis-box" id="sweet-spot-diagnosis">
+              <!-- JS 動態輸出醍醐味診斷評語與三個十年分段年化報酬 -->
+            </div>
+
+            <!-- 圖表 1：累積資產成長曲線（支援對數 / 線性切換） -->
+            <div class="chart-card">
+              <div class="chart-header">
+                <div>
+                  <h3>📈 2000–2026 累積資產成長曲線（初始本金 $10,000）</h3>
+                  <p class="chart-sub">直接對比「目前選取路線」與「100% 全投 SPY」、「100% 全投 QQQ」之長期資產軌跡</p>
+                </div>
+                <div class="chart-controls">
+                  <label class="toggle-chip">
+                    <input type="checkbox" id="show-dip-band-toggle">
+                    <span>標示加碼持有期淡底色</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" id="log-scale-toggle" checked>
+                    <span>對數座標（Log Scale）</span>
+                  </label>
+                </div>
+              </div>
+              <div class="canvas-wrap">
+                <canvas id="equity-chart-canvas" width="920" height="340" aria-label="2000至2026累積資產成長曲線圖"></canvas>
+                <div id="equity-tooltip" class="chart-tooltip" hidden></div>
+              </div>
+              <div class="chart-legend" id="equity-legend"></div>
+            </div>
+
+            <!-- 圖表 2：水下最大跌幅保護曲線（心理承受度核心圖） -->
+            <div class="chart-card">
+              <div class="chart-header">
+                <div>
+                  <h3>🛡️ 2000–2026 水下回檔保護效果圖（心理承受度考驗）</h3>
+                  <p class="chart-sub">越靠近頂部 0% 線代表保護力越強；清楚對比全投 SPY（-50.78%）與全投 QQQ（-81.08%）的深淵回檔</p>
+                </div>
+              </div>
+              <div class="canvas-wrap">
+                <canvas id="drawdown-chart-canvas" width="920" height="280" aria-label="2000至2026水下回檔保護曲線圖"></canvas>
+                <div id="drawdown-tooltip" class="chart-tooltip" hidden></div>
+              </div>
+            </div>
+
+            <!-- 低調折疊：逢低轉換背景明細（預設收合，不搶主視覺） -->
+            <details class="subtle-details">
+              <summary>📋 進階檢視：背景逢低分批加碼與回到前高平衡明細紀錄（點擊展開）</summary>
+              <div tabindex="0" role="region" aria-labelledby="trigger-log-caption" class="table-wrapper compact-table">
+                <table>
+                  <caption id="trigger-log-caption" class="sr-only">逢大跌分批買進 QQQ 與回到前高獲利了結事件紀錄</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">年月</th>
+                      <th scope="col">月底帳戶淨值</th>
+                      <th scope="col">當月報酬</th>
+                      <th scope="col">當時組合回檔</th>
+                      <th scope="col">SPY 距前高跌幅</th>
+                      <th scope="col">QQQ 占總資產權重</th>
+                      <th scope="col">策略執行動作明細</th>
+                    </tr>
+                  </thead>
+                  <tbody id="trigger-events-tbody"></tbody>
+                </table>
+              </div>
+            </details>
+          </div>
+        </div>
+      </div>
+
+      <!-- 分頁 2：18,334 組效率前緣散佈雷達圖 -->
+      <div role="tabpanel" id="panel-frontier" aria-labelledby="tab-frontier" hidden="until-found">
+        <div class="panel-inner">
+          <div class="chart-card">
+            <div class="chart-header">
+              <div>
+                <h3>🧭 2000–2026 效率前緣全空間尋優雷達圖（點擊圖上任一圓點即可套用該比例！）</h3>
+                <p class="chart-sub">橫軸越往右代表<strong>最大跌幅越淺（保護力越強）</strong>，縱軸越往上代表<strong>年化報酬率越高</strong>。左上方金紅色連線即為無可取代的「醍醐味 Pareto 效率前緣頂點」。</p>
+              </div>
+            </div>
+            <div class="canvas-wrap frontier-canvas-wrap">
+              <canvas id="frontier-chart-canvas" width="1100" height="480" aria-label="效率前緣散佈與Pareto頂點互動圖"></canvas>
+              <div id="frontier-tooltip" class="chart-tooltip" hidden></div>
+            </div>
+          </div>
+
+          <div class="card-block">
+            <h3>🏆 Pareto 效率前緣頂點組合完整清單（含三個十年分段穩健度與雙動能交叉驗證）</h3>
+            <div tabindex="0" role="region" aria-labelledby="pareto-table-caption" class="table-wrapper">
+              <table id="pareto-table">
+                <caption id="pareto-table-caption" class="sr-only">Pareto 效率前緣頂點組合與跨時期穩健度驗證表</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">配置比例與抄底規則</th>
+                    <th scope="col">最大跌幅保護 (MDD)</th>
+                    <th scope="col">年化報酬 (CAGR)</th>
+                    <th scope="col">27年總報酬 %</th>
+                    <th scope="col">對標全押 SPY 總報酬差</th>
+                    <th scope="col">卡瑪比率</th>
+                    <th scope="col">夏普比率</th>
+                    <th scope="col">套牢期</th>
+                    <th scope="col">2022 股債雙殺年</th>
+                    <th scope="col">2000–09 年化</th>
+                    <th scope="col">2010–19 年化</th>
+                    <th scope="col">2020–26 年化</th>
+                    <th scope="col">換 MTUM 驗證</th>
+                    <th scope="col">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="pareto-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 分頁 3：52 組矩陣大對比可排序總表 -->
+      <div role="tabpanel" id="panel-matrix" aria-labelledby="tab-matrix" hidden="until-found">
+        <div class="panel-inner">
+          <div class="card-block">
+            <div class="section-title-row">
+              <div>
+                <h3>📊 52 組單一基準、40/40/20 五大股票核心 × 債券 × 黃金避險全矩陣大對比（點擊欄位標題可排序）</h3>
+                <p class="section-desc">完整涵蓋純 SPY、SPYG、QQQ、台灣 0050、SPLV、SPMO、MTUM、黃金 GLD、SHY、IEF 及所有 40/40/20 與黃金防禦組合。</p>
+              </div>
+              <div class="filter-row">
+                <label for="matrix-category-filter">篩選類別：</label>
+                <select id="matrix-category-filter" class="select-input">
+                  <option value="ALL">顯示全部 52 組策略</option>
+                  <option value="1_單一標的基準">1. 單一標的基準 (12 組)</option>
+                  <option value="2_傳統80/20與台美對照">2. 傳統 80/20 與台美對照 (4 組)</option>
+                  <option value="3_核心矩陣">3. 核心 40/40/20 配置矩陣 (25 組)</option>
+                  <option value="4_敏感度與實戰驗證">4. 敏感度與實戰驗證 (5 組)</option>
+                  <option value="5_黃金避險與全天候">5. 黃金避險與全天候 (6 組)</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="matrix-sort-status" role="status" class="sr-only"></div>
+            <div tabindex="0" role="region" aria-labelledby="matrix-table-caption" class="table-wrapper">
+              <table id="matrix-sortable-table">
+                <caption id="matrix-table-caption" class="sr-only">52 組基準與資產配置矩陣績效可排序對照總表</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" data-type="text">
+                      <button type="button" data-sort-btn aria-description="可排序">策略名稱與抄底模式</button>
+                    </th>
+                    <th scope="col" data-type="number">
+                      <button type="button" data-sort-btn aria-description="可排序">27 年總報酬 %</button>
+                    </th>
+                    <th scope="col" data-type="number">
+                      <button type="button" data-sort-btn aria-description="可排序">27 年倍數</button>
+                    </th>
+                    <th scope="col" data-type="number" aria-sort="descending">
+                      <button type="button" data-sort-btn aria-description="可排序">年化報酬 (CAGR)</button>
+                    </th>
+                    <th scope="col" data-type="number">
+                      <button type="button" data-sort-btn aria-description="可排序">對標全押 SPY 差</button>
+                    </th>
+                    <th scope="col" data-type="number">
+                      <button type="button" data-sort-btn aria-description="可排序">最大跌幅 (MDD)</button>
+                    </th>
+                    <th scope="col" data-type="number">
+                      <button type="button" data-sort-btn aria-description="可排序">套牢月數</button>
+                    </th>
+                    <th scope="col" data-type="number">
+                      <button type="button" data-sort-btn aria-description="可排序">年化波動</button>
+                    </th>
+                    <th scope="col" data-type="number">
+                      <button type="button" data-sort-btn aria-description="可排序">夏普比率</button>
+                    </th>
+                    <th scope="col" data-type="number">
+                      <button type="button" data-sort-btn aria-description="可排序">卡瑪比率</button>
+                    </th>
+                    <th scope="col" data-type="number">
+                      <button type="button" data-sort-btn aria-description="可排序">最慘年度報酬</button>
+                    </th>
+                    <th scope="col">套用實驗</th>
+                  </tr>
+                </thead>
+                <tbody id="matrix-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 分頁 4：2000–2026 年與月實際數值庫 -->
+      <div role="tabpanel" id="panel-data" aria-labelledby="tab-data" hidden="until-found">
+        <div class="panel-inner">
+          <div class="card-block">
+            <div class="section-title-row">
+              <div>
+                <h3>📅 一、2000–2026 各標的與「您目前自訂配置」逐年實際含息報酬率對比表（27 個年度）</h3>
+                <p class="section-desc">最右側兩欄即時同步您目前在實驗室設定的比例（含抄底 vs. 無抄底），直接檢驗每一年在牛熊市的真實體感。</p>
+              </div>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="annual-table-caption" class="table-wrapper">
+              <table>
+                <caption id="annual-table-caption" class="sr-only">2000 至 2026 各標的與自訂策略逐年含息報酬率表</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">年度</th>
+                    <th scope="col">SPY</th>
+                    <th scope="col">SPYG</th>
+                    <th scope="col">QQQ</th>
+                    <th scope="col">台灣0050 (TWD)</th>
+                    <th scope="col">SPLV (低波)</th>
+                    <th scope="col">動能 (SPMO)</th>
+                    <th scope="col">動能 (MTUM)</th>
+                    <th scope="col">黃金 GLD</th>
+                    <th scope="col">短債 SHY</th>
+                    <th scope="col">中債 IEF</th>
+                    <th scope="col">★ 目前自訂配置</th>
+                    <th scope="col">對標全押 SPY (漲跌差)</th>
+                  </tr>
+                </thead>
+                <tbody id="annual-data-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card-block">
+            <div class="section-title-row">
+              <div>
+                <h3>🗓️ 二、2000-01 至 2026-12 逐月實際含息報酬率與 SPY 距前高跌幅明細（共 324 個月）</h3>
+                <p class="section-desc">完整呈現每一個月的真實數值與 SPY 前高跨年跌幅軌跡。</p>
+              </div>
+              <div class="filter-row">
+                <label for="monthly-year-filter">篩選年份：</label>
+                <select id="monthly-year-filter" class="select-input">
+                  <option value="ALL">全部 324 個月 (2000–2026)</option>
+                </select>
+              </div>
+            </div>
+            <div tabindex="0" role="region" aria-labelledby="monthly-table-caption" class="table-wrapper">
+              <table>
+                <caption id="monthly-table-caption" class="sr-only">2000 年 1 月至 2026 年 12 月共 324 個月各標的實際月報酬率表</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">年月</th>
+                    <th scope="col">SPY 收盤價</th>
+                    <th scope="col">SPY 距前高跌幅</th>
+                    <th scope="col">SPY</th>
+                    <th scope="col">SPYG</th>
+                    <th scope="col">QQQ</th>
+                    <th scope="col">台灣0050</th>
+                    <th scope="col">SPLV</th>
+                    <th scope="col">動能SPMO</th>
+                    <th scope="col">動能MTUM</th>
+                    <th scope="col">黃金GLD</th>
+                    <th scope="col">短債SHY</th>
+                    <th scope="col">中債IEF</th>
+                    <th scope="col">★ 自訂配置當月</th>
+                  </tr>
+                </thead>
+                <tbody id="monthly-data-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <p>資料基準區間：2000-01 至 2026-12（截至 2026-12-11 收盤，共 324 個完整月度總報酬）。所有計算均包含股息再投入與股票分割校正。</p>
+  </footer>
+
+  <script src="data/market_dataset.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
