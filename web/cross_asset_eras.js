@@ -323,10 +323,10 @@
           ? `${fmtSigned(st.cumRet, 1)} <span class="era-mult">(${fmtDollar(st.multiple)})</span>`
           : `${fmtSigned(st.cagr, 2)}<span class="era-yr-unit">/年</span>`;
         const secondary = uiState.metricMode === "cum"
-          ? `年化 ${fmtSigned(st.cagr, 2)} · 區間 MDD ${(st.mdd * 100).toFixed(1)}%`
+          ? `年化 ${fmtSigned(st.cagr, 2)}<br>MDD ${(st.mdd * 100).toFixed(1)}%`
           : isFullPeriod
-            ? `累積 ${fmtSigned(st.cumRet, 0)} (${st.multiple.toFixed(2)}x) · MDD ${(st.mdd * 100).toFixed(1)}%`
-            : `累積 ${fmtSigned(st.cumRet, 1)} · 期間 MDD ${(st.mdd * 100).toFixed(1)}%`;
+            ? `累積 ${fmtSigned(st.cumRet, 0)} (${st.multiple.toFixed(2)}x)<br>MDD ${(st.mdd * 100).toFixed(1)}%`
+            : `累積 ${fmtSigned(st.cumRet, 1)}<br>MDD ${(st.mdd * 100).toFixed(1)}%`;
 
         const cls = uiState.metricMode === "cum" ? colorClass(st.cumRet) : colorClass(st.cagr);
         return `
@@ -418,7 +418,7 @@
           const k = b.getAttribute("data-era-sort");
           b.classList.toggle("active", k === uiState.sortKey);
           const arrow = k === uiState.sortKey ? (uiState.sortAsc ? " ↑" : " ↓") : "";
-          b.textContent = `${b.getAttribute("data-label")}${arrow}`;
+          b.innerHTML = `${b.getAttribute("data-label")}${arrow}`;
         });
         renderCrossAssetEras();
       });
