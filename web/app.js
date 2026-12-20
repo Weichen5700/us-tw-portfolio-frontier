@@ -1878,10 +1878,8 @@
         const headerBtn = [...table.tHead.querySelectorAll("button[data-sort-btn]")].find(b => b.textContent.includes(targetText));
         if (!headerBtn) return;
         const th = headerBtn.closest("th");
-        // MDD 希望最淺（數值越大如 -13% > -50%）排在最上方 => descending；Calmar / CAGR 同為 descending
-        if (th.getAttribute("aria-sort") === "descending") {
-          th.setAttribute("aria-sort", "ascending");
-        }
+        // 強制先標記為 ascending，觸發 headerBtn.click() 後即必切為 descending（最淺 MDD / 最高卡瑪 / 最高年化排在最前）
+        th.setAttribute("aria-sort", "ascending");
         headerBtn.click();
       });
     });
